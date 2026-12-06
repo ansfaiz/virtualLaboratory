@@ -2,6 +2,7 @@ package com.virtualLaboratory.security;
 
 import com.virtualLaboratory.entities.User;
 import com.virtualLaboratory.repository.UserRepository;
+import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
@@ -24,7 +25,16 @@ public class UserDetailsServiceImpl implements UserDetailsService {
         if (user == null) {
             throw new UsernameNotFoundException("User not found");
         }
-        String role = user.getRole() != null ? user.getRole().name() : "STUDENT";
-        return new org.springframework.security.core.userdetails.User(user.getEmail(), user.getPassword(), List.of(new SimpleGrantedAuthority("ROLE_" + role)));
+        // Enforce the active flag — inactive users cannot authenticate
+        if (!user.isActive()) {
+            throw new DisabledException("Account is disabled");
+        }
+        // Null role falls back to a no-permissions placeholder; it will not match any hasRole check
+        String role = user.getRole() != null ? user.getRole().name() : "NONE";
+        return new VlsUserDetails(
+                user.getEmail(),
+                user.getPassword(),
+                List.of(new SimpleGrantedAuthority("ROLE_" + role)),
+                user.currentTokenVersion());
     }
 }

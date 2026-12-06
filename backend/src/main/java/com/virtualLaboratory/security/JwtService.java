@@ -27,8 +27,13 @@ public class JwtService {
     }
 
     public String generateToken(UserDetails userDetails) {
+        int tokenVersion = userDetails instanceof VlsUserDetails vls ? vls.getTokenVersion() : 0;
+        return generateToken(userDetails, tokenVersion);
+    }
+
+    public String generateToken(UserDetails userDetails, int tokenVersion) {
         return Jwts.builder()
-            .setClaims(Map.of())
+            .setClaims(Map.of("tv", tokenVersion))
             .setSubject(userDetails.getUsername())
             .setIssuedAt(new Date())
             .setExpiration(new Date(System.currentTimeMillis() + expirationMs))
@@ -38,6 +43,14 @@ public class JwtService {
 
     public String extractUsername(String token) {
         return extractAllClaims(token).getSubject();
+    }
+
+    public Integer extractTokenVersion(String token) {
+        Object claim = extractAllClaims(token).get("tv");
+        if (claim instanceof Number number) {
+            return number.intValue();
+        }
+        return null;
     }
 
     public Instant extractExpiration(String token) {
@@ -50,7 +63,14 @@ public class JwtService {
 
     public boolean isTokenValid(String token, UserDetails userDetails) {
         String username = extractUsername(token);
-        return username.equals(userDetails.getUsername()) && !isTokenExpired(token);
+        if (!username.equals(userDetails.getUsername()) || isTokenExpired(token)) {
+            return false;
+        }
+        if (userDetails instanceof VlsUserDetails vls) {
+            Integer tokenVersion = extractTokenVersion(token);
+            return tokenVersion != null && tokenVersion == vls.getTokenVersion();
+        }
+        return true;
     }
 
     private boolean isTokenExpired(String token) {

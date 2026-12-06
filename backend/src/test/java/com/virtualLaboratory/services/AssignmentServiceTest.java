@@ -3,6 +3,7 @@ package com.virtualLaboratory.services;
 import com.virtualLaboratory.dto.assignment.AssignmentDTO;
 import com.virtualLaboratory.dto.assignment.AssignmentUpdateRequest;
 import com.virtualLaboratory.entities.academicStructureEntities.Section;
+import com.virtualLaboratory.entities.User;
 import com.virtualLaboratory.entities.academics.Teacher;
 import com.virtualLaboratory.entities.codingLaboratoryEntities.Assignment;
 import com.virtualLaboratory.entities.codingLaboratoryEntities.ProgrammingLanguage;
@@ -30,6 +31,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.lenient;
 
 @ExtendWith(MockitoExtension.class)
 class AssignmentServiceTest {
@@ -48,6 +50,11 @@ class AssignmentServiceTest {
 
     @BeforeEach
     void setUp() {
+        // Provide an ADMIN user so enforceAssignmentOwnership() bypasses ownership checks
+        User adminUser = new User();
+        adminUser.setRole(User.Role.ADMIN);
+        lenient().when(currentUserService.getCurrentUser()).thenReturn(adminUser);
+
         assignmentService = new AssignmentService(
             assignmentRepository,
             sectionRepository,
