@@ -49,7 +49,9 @@ phase4_judge0_integration_design.md
 .env
 .env.*
 !.env.example
-
+/VLS Backend Audit, Verified API Reference and Product Gap Analysis.md
+VLS Backend Re-Audit Verification of the Improved Version.md
+VLS_Backend_Verification_Report.md
 # macOS
 .DS_Store
 /Users/cortane/Desktop/project_Full_stack/virtualLaboratory/backend/src/main/resources/.env
