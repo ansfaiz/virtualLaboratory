@@ -5,7 +5,7 @@ public record StudentAnalyticsDTO(
     long submitted,
     long graded,
     Double avgScore,
-    long streak,
-    long rank
+    Long streak,
+    Long rank
 ) {
 }

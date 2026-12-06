@@ -4,8 +4,10 @@ import com.virtualLaboratory.dto.analytics.AdminAnalyticsDTO;
 import com.virtualLaboratory.dto.analytics.SectionAnalyticsDTO;
 import com.virtualLaboratory.dto.analytics.StudentAnalyticsDTO;
 import com.virtualLaboratory.dto.analytics.TeacherAnalyticsDTO;
+import com.virtualLaboratory.entities.User;
 import com.virtualLaboratory.entities.academics.Student;
 import com.virtualLaboratory.entities.academics.Teacher;
+import com.virtualLaboratory.entities.academicStructureEntities.Section;
 import com.virtualLaboratory.entities.codingLaboratoryEntities.Assignment;
 import com.virtualLaboratory.entities.codingLaboratoryEntities.Submission;
 import com.virtualLaboratory.repository.*;
@@ -65,69 +67,120 @@ public class AnalyticsService {
 
     public TeacherAnalyticsDTO getTeacherAnalytics(Long sectionId) {
         Teacher teacher = currentUserService.getCurrentTeacher();
+        if (sectionId != null) {
+            Section section = sectionRepository.findById(sectionId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Section not found"));
+            if (section.getTeacher() == null || !section.getTeacher().getId().equals(teacher.getId())) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Cannot access analytics for another teacher's section");
+            }
+        }
         List<Assignment> assignments = assignmentRepository.findByTeacherId(teacher.getId());
+        if (sectionId != null) {
+            assignments = assignments.stream()
+                .filter(a -> a.getSections() != null
+                    && a.getSections().stream().anyMatch(s -> s.getId().equals(sectionId)))
+                .collect(Collectors.toList());
+        }
         List<Submission> submissions = submissionRepository.findByAssignmentTeacherId(teacher.getId());
         if (sectionId != null) {
             submissions = submissions.stream()
-                .filter(submission -> submission.getStudent().getSection() != null
+                .filter(submission -> submission.getStudent() != null
+                    && submission.getStudent().getSection() != null
                     && submission.getStudent().getSection().getId().equals(sectionId))
                 .collect(Collectors.toList());
         }
         long pending = submissions.stream().filter(sub -> sub.getStatus() == Submission.Status.SUBMITTED).count();
-        Double avgScore = submissions.stream()
-            .filter(sub -> sub.getMarks() != null)
-            .mapToInt(Submission::getMarks)
-            .average().isPresent() ? submissions.stream()
-            .filter(sub -> sub.getMarks() != null)
-            .mapToInt(Submission::getMarks)
-            .average().getAsDouble() : null;
+        Double avgScore = computeAveragePercentage(submissions);
+        List<Integer> scoreDistribution = buildPercentageBucketCounts(submissions);
         return new TeacherAnalyticsDTO(
             assignments.size(),
             submissions.size(),
             pending,
             avgScore,
-            List.of()
+            scoreDistribution
         );
     }
 
     public StudentAnalyticsDTO getStudentAnalytics() {
         Student student = currentUserService.getCurrentStudent();
-        List<Assignment> assignments = assignmentRepository.findBySectionsId(
+        List<Assignment> allAssignments = assignmentRepository.findBySectionsId(
             student.getSection() != null ? student.getSection().getId() : -1L);
+        List<Assignment> publishedAssignments = allAssignments.stream()
+            .filter(a -> a.getStatus() == Assignment.Status.PUBLISHED)
+            .collect(Collectors.toList());
         List<Submission> submissions = submissionRepository.findByStudentId(student.getId());
+        java.util.Set<Long> submittedAssignmentIds = submissions.stream()
+            .filter(sub -> sub.getAssignment() != null)
+            .map(sub -> sub.getAssignment().getId())
+            .collect(Collectors.toSet());
         long submitted = submissions.stream().filter(sub -> sub.getStatus() == Submission.Status.SUBMITTED).count();
         long graded = submissions.stream().filter(sub -> sub.getStatus() == Submission.Status.GRADED).count();
-        long pending = assignments.size() - submissions.size();
-        Double avgScore = submissions.stream().filter(sub -> sub.getMarks() != null)
-            .mapToInt(Submission::getMarks).average().isPresent() ? submissions.stream()
-            .filter(sub -> sub.getMarks() != null).mapToInt(Submission::getMarks).average().getAsDouble() : null;
-        return new StudentAnalyticsDTO(pending, submitted, graded, avgScore, 0, 0);
+        long pending = publishedAssignments.stream()
+            .filter(a -> !submittedAssignmentIds.contains(a.getId()))
+            .count();
+        Double avgScore = computeAveragePercentage(submissions);
+        // streak and rank are not yet implemented; return null to avoid misleading zeros
+        return new StudentAnalyticsDTO(pending, submitted, graded, avgScore, null, null);
     }
 
+    /**
+     * ADMIN: may access any section analytics.
+     * TEACHER: may only access analytics for sections they own (fixes F11).
+     */
     public SectionAnalyticsDTO getSectionAnalytics(Long sectionId) {
-        sectionRepository.findById(sectionId)
+        Section section = sectionRepository.findById(sectionId)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Section not found"));
+
+        // Enforce section ownership for TEACHER
+        User currentUser = currentUserService.getCurrentUser();
+        if (currentUser.getRole() == User.Role.TEACHER) {
+            Teacher teacher = currentUserService.getCurrentTeacher();
+            if (section.getTeacher() == null || !section.getTeacher().getId().equals(teacher.getId())) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Cannot access analytics for another teacher's section");
+            }
+        } else if (currentUser.getRole() != User.Role.ADMIN) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied");
+        }
 
         List<Student> students = studentRepository.findBySectionId(sectionId);
         List<Assignment> assignments = assignmentRepository.findBySectionsId(sectionId).stream()
             .filter(assignment -> assignment.getStatus() == Assignment.Status.PUBLISHED)
             .collect(Collectors.toList());
 
-        List<Submission> submissions = assignments.stream()
-            .flatMap(assignment -> submissionRepository.findByAssignmentId(assignment.getId()).stream())
-            .filter(submission -> submission.getStudent() != null
-                && submission.getStudent().getSection() != null
-                && submission.getStudent().getSection().getId().equals(sectionId))
-            .collect(Collectors.toList());
+        List<Long> assignmentIds = assignments.stream().map(Assignment::getId).toList();
+        List<Submission> submissions = assignmentIds.isEmpty()
+            ? List.of()
+            : submissionRepository.findByAssignmentIdInAndStudentSectionId(assignmentIds, sectionId);
+
+        java.util.Set<Long> sectionStudentIds = students.stream()
+            .map(Student::getId)
+            .collect(Collectors.toSet());
+        java.util.Set<Long> publishedAssignmentIds = new java.util.HashSet<>(assignmentIds);
+
+        long uniqueCompletedPairs = submissions.stream()
+            .filter(submission -> submission.getAssignment() != null && submission.getStudent() != null)
+            .filter(submission -> publishedAssignmentIds.contains(submission.getAssignment().getId())
+                && sectionStudentIds.contains(submission.getStudent().getId()))
+            .map(submission -> submission.getAssignment().getId() + ":" + submission.getStudent().getId())
+            .distinct()
+            .count();
 
         Double completionRate = null;
         if (!students.isEmpty() && !assignments.isEmpty()) {
-            completionRate = submissions.size() * 100.0 / (students.size() * assignments.size());
+            double rawRate = uniqueCompletedPairs * 100.0 / ((double) students.size() * assignments.size());
+            completionRate = Math.min(100.0, rawRate);
         }
 
         List<Long> topStudentIds = submissions.stream()
-            .filter(submission -> submission.getStatus() == Submission.Status.GRADED && submission.getMarks() != null)
-            .collect(Collectors.groupingBy(submission -> submission.getStudent().getId(), Collectors.averagingInt(Submission::getMarks)))
+            .filter(submission -> submission.getStatus() == Submission.Status.GRADED
+                && submission.getStudent() != null
+                && normalizedPercentage(submission) != null)
+            .collect(Collectors.groupingBy(
+                submission -> submission.getStudent().getId(),
+                Collectors.averagingDouble(this::normalizedPercentage)
+            ))
             .entrySet().stream()
             .sorted(Map.Entry.<Long, Double>comparingByValue().reversed())
             .limit(5)
@@ -150,12 +203,35 @@ public class AnalyticsService {
         return new SectionAnalyticsDTO(sectionId, completionRate, topStudentIds, scoreHistogram, languageUsage);
     }
 
+    private Double computeAveragePercentage(List<Submission> submissions) {
+        var stats = submissions.stream()
+            .map(this::normalizedPercentage)
+            .filter(java.util.Objects::nonNull)
+            .mapToDouble(Double::doubleValue)
+            .average();
+        return stats.isPresent() ? stats.getAsDouble() : null;
+    }
+
+    private List<Integer> buildPercentageBucketCounts(List<Submission> submissions) {
+        int[] counts = new int[5];
+        submissions.stream()
+            .map(this::normalizedPercentage)
+            .filter(java.util.Objects::nonNull)
+            .forEach(pct -> counts[percentageBucketIndex(pct)]++);
+        List<Integer> distribution = new ArrayList<>(5);
+        for (int count : counts) {
+            distribution.add(count);
+        }
+        return distribution;
+    }
+
     private List<SectionAnalyticsDTO.ScoreHistogramBucket> buildScoreHistogram(List<Submission> submissions) {
-        String[] buckets = {"0-20", "21-40", "41-60", "61-80", "81-100"};
+        String[] buckets = {"0-20%", "21-40%", "41-60%", "61-80%", "81-100%"};
         long[] counts = new long[buckets.length];
         submissions.stream()
-            .filter(submission -> submission.getMarks() != null)
-            .forEach(submission -> counts[scoreBucketIndex(submission.getMarks())]++);
+            .map(this::normalizedPercentage)
+            .filter(java.util.Objects::nonNull)
+            .forEach(pct -> counts[percentageBucketIndex(pct)]++);
         List<SectionAnalyticsDTO.ScoreHistogramBucket> histogram = new ArrayList<>(buckets.length);
         for (int i = 0; i < buckets.length; i++) {
             histogram.add(new SectionAnalyticsDTO.ScoreHistogramBucket(buckets[i], counts[i]));
@@ -163,17 +239,29 @@ public class AnalyticsService {
         return histogram;
     }
 
-    private int scoreBucketIndex(int marks) {
-        if (marks <= 20) {
+    private Double normalizedPercentage(Submission submission) {
+        if (submission.getMarks() == null || submission.getAssignment() == null) {
+            return null;
+        }
+        Integer maxScore = submission.getAssignment().getMaxScore();
+        if (maxScore == null || maxScore <= 0) {
+            return null;
+        }
+        double pct = (submission.getMarks() * 100.0) / maxScore;
+        return Math.max(0.0, Math.min(100.0, pct));
+    }
+
+    private int percentageBucketIndex(double percentage) {
+        if (percentage <= 20.0) {
             return 0;
         }
-        if (marks <= 40) {
+        if (percentage <= 40.0) {
             return 1;
         }
-        if (marks <= 60) {
+        if (percentage <= 60.0) {
             return 2;
         }
-        if (marks <= 80) {
+        if (percentage <= 80.0) {
             return 3;
         }
         return 4;

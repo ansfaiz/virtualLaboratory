@@ -24,8 +24,9 @@ public class UserMapper {
             user.setFullName(request.name());
         }
         if (request.email() != null) {
-            user.setEmail(request.email());
-            user.setUsername(request.email());
+            String trimmedEmail = request.email().trim();
+            user.setEmail(trimmedEmail);
+            user.setUsername(trimmedEmail);
         }
         if (role != null) {
             user.setRole(role);
@@ -38,7 +39,8 @@ public class UserMapper {
             user.getFullName(),
             user.getEmail(),
             user.getRole() != null ? user.getRole().name() : null,
-            batchId
+            batchId,
+            user.isActive()
         );
     }
 }

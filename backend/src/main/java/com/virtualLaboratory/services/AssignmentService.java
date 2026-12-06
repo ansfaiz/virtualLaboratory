@@ -17,15 +17,17 @@ import com.virtualLaboratory.repository.ProgrammingLanguageRepository;
 import com.virtualLaboratory.repository.SectionRepository;
 import com.virtualLaboratory.repository.SubmissionRepository;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
-import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Service
@@ -51,26 +53,31 @@ public class AssignmentService {
         this.assignmentMapper = assignmentMapper;
     }
 
+    /**
+     * ADMIN: returns all assignments (no teacher filter).
+     * TEACHER: returns only their own assignments.
+     */
     public Page<AssignmentDTO> getTeacherAssignments(String status, Long sectionId, Pageable pageable) {
-        Teacher teacher = currentUserService.getCurrentTeacher();
-        List<Assignment> assignments;
-        if (status != null) {
-            assignments = assignmentRepository.findByTeacherIdAndStatus(teacher.getId(), Assignment.Status.valueOf(status));
-        } else {
-            assignments = assignmentRepository.findByTeacherId(teacher.getId());
+        User currentUser = currentUserService.getCurrentUser();
+
+        Long teacherId = null;
+        if (currentUser.getRole() == User.Role.TEACHER) {
+            teacherId = currentUserService.getCurrentTeacher().getId();
+        } else if (currentUser.getRole() != User.Role.ADMIN) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied");
         }
-        if (sectionId != null) {
-            assignments = assignments.stream()
-                .filter(assignment -> assignment.getSections() != null
-                    && assignment.getSections().stream().anyMatch(section -> Objects.equals(section.getId(), sectionId)))
-                .collect(Collectors.toList());
+
+        Assignment.Status desiredStatus = null;
+        if (status != null && !status.isBlank()) {
+            try {
+                desiredStatus = Assignment.Status.valueOf(status);
+            } catch (IllegalArgumentException ex) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid assignment status: " + status);
+            }
         }
-        int start = (int) pageable.getOffset();
-        int end = Math.min(start + pageable.getPageSize(), assignments.size());
-        List<AssignmentDTO> content = start > assignments.size()
-            ? List.of()
-            : assignments.subList(start, end).stream().map(assignmentMapper::toDto).collect(Collectors.toList());
-        return new PageImpl<>(content, pageable, assignments.size());
+
+        return assignmentRepository.findFiltered(teacherId, desiredStatus, sectionId, pageable)
+            .map(assignmentMapper::toDto);
     }
 
     @Transactional
@@ -83,8 +90,8 @@ public class AssignmentService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid section id");
         }
         for (Section section : sections) {
-            if (section.getTeacher() != null && !section.getTeacher().getId().equals(teacher.getId())) {
-                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Section belongs to another teacher");
+            if (section.getTeacher() == null || !section.getTeacher().getId().equals(teacher.getId())) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Section is not assigned to you");
             }
         }
 
@@ -105,22 +112,81 @@ public class AssignmentService {
         Assignment assignment = assignmentRepository.findById(id)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Assignment not found"));
         var user = currentUserService.getCurrentUser();
+        if (user.getRole() == User.Role.ADMIN) {
+            return assignmentMapper.toDto(assignment);
+        }
+        if (user.getRole() == User.Role.TEACHER) {
+            enforceAssignmentOwnership(assignment);
+            return assignmentMapper.toDto(assignment);
+        }
         if (user.getRole() == User.Role.STUDENT) {
             Student student = currentUserService.getCurrentStudent();
             boolean inSection = student.getSection() != null && assignment.getSections() != null
-                && assignment.getSections().stream().anyMatch(section -> section.getId().equals(student.getSection().getId()));
+                && assignment.getSections().stream().anyMatch(s -> s.getId().equals(student.getSection().getId()));
             if (!inSection || assignment.getStatus() != Assignment.Status.PUBLISHED) {
                 throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Assignment not visible");
             }
+            return assignmentMapper.toDto(assignment);
         }
-        return assignmentMapper.toDto(assignment);
+        throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied");
     }
 
+    /**
+     * ADMIN may update any assignment.
+     * TEACHER may only update their own assignment.
+     */
     @Transactional
     public AssignmentDTO update(Long id, AssignmentUpdateRequest request) {
         Assignment assignment = assignmentRepository.findById(id)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Assignment not found"));
+
+        enforceAssignmentOwnership(assignment);
         validatePublishedMaxScoreUpdate(assignment, request.maxScore());
+
+        if (request.languageId() != null) {
+            Long currentLangId = assignment.getLanguage() != null ? assignment.getLanguage().getId() : null;
+            if (!request.languageId().equals(currentLangId)) {
+                if (assignment.getStatus() != Assignment.Status.DRAFT) {
+                    throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Language can only be changed while assignment is DRAFT");
+                }
+                ProgrammingLanguage language = languageRepository.findById(request.languageId())
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Language not found"));
+                assignment.setLanguage(language);
+            }
+        }
+
+        if (request.sectionIds() != null) {
+            Set<Long> currentSectionIds = assignment.getSections() != null
+                ? assignment.getSections().stream().map(Section::getId).collect(Collectors.toSet())
+                : Set.of();
+            Set<Long> requestedSectionIds = new HashSet<>(request.sectionIds());
+            if (!requestedSectionIds.equals(currentSectionIds)) {
+                if (assignment.getStatus() != Assignment.Status.DRAFT) {
+                    throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Sections can only be changed while assignment is DRAFT");
+                }
+                List<Section> sections = new ArrayList<>();
+                if (!requestedSectionIds.isEmpty()) {
+                    sections = sectionRepository.findAllById(requestedSectionIds);
+                    if (sections.size() != requestedSectionIds.size()) {
+                        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid section id");
+                    }
+                    User currentUser = currentUserService.getCurrentUser();
+                    if (currentUser.getRole() == User.Role.TEACHER) {
+                        Teacher teacher = currentUserService.getCurrentTeacher();
+                        for (Section section : sections) {
+                            if (section.getTeacher() == null || !section.getTeacher().getId().equals(teacher.getId())) {
+                                throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                                    "Section is not assigned to you");
+                            }
+                        }
+                    }
+                }
+                assignment.setSections(sections);
+            }
+        }
+
         if (request.title() != null) {
             assignment.setTitle(request.title());
         }
@@ -156,10 +222,17 @@ public class AssignmentService {
         }
     }
 
+    /**
+     * ADMIN may delete any assignment.
+     * TEACHER may only delete their own assignment.
+     */
     @Transactional
     public void delete(Long id) {
         Assignment assignment = assignmentRepository.findById(id)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Assignment not found"));
+
+        enforceAssignmentOwnership(assignment);
+
         if (assignment.getStatus() == Assignment.Status.PUBLISHED
             && !submissionRepository.findByAssignmentId(id).isEmpty()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Published assignment has submissions");
@@ -167,10 +240,30 @@ public class AssignmentService {
         assignmentRepository.delete(assignment);
     }
 
+    /**
+     * ADMIN may publish any assignment.
+     * TEACHER may only publish their own assignment.
+     */
     @Transactional
     public AssignmentDTO publish(Long id) {
         Assignment assignment = assignmentRepository.findById(id)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Assignment not found"));
+
+        enforceAssignmentOwnership(assignment);
+
+        if (assignment.getSections() == null || assignment.getSections().isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                "Assignment must be assigned to at least one section before publishing");
+        }
+        if (assignment.getDueDate() == null || !assignment.getDueDate().isAfter(LocalDateTime.now())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                "Assignment due date must be in the future before publishing");
+        }
+        if (assignment.getLanguage() == null || !assignment.getLanguage().isActive()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                "Assignment language must be active before publishing");
+        }
+
         assignment.setStatus(Assignment.Status.PUBLISHED);
         return assignmentMapper.toDto(assignmentRepository.save(assignment));
     }
@@ -181,7 +274,7 @@ public class AssignmentService {
             return List.of();
         }
         List<Assignment> assignments = assignmentRepository.findBySectionsId(student.getSection().getId()).stream()
-            .filter(assignment -> assignment.getStatus() == Assignment.Status.PUBLISHED)
+            .filter(a -> a.getStatus() == Assignment.Status.PUBLISHED)
             .collect(Collectors.toList());
         return assignments.stream()
             .map(assignment -> {
@@ -203,18 +296,38 @@ public class AssignmentService {
             .collect(Collectors.toList());
     }
 
+    /**
+     * ADMIN may assign any section to any DRAFT assignment.
+     * TEACHER may only assign sections they own to their own DRAFT assignments.
+     */
     @Transactional
     public void assignSection(Long assignmentId, Long sectionId) {
         Assignment assignment = assignmentRepository.findById(assignmentId)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Assignment not found"));
         Section section = sectionRepository.findById(sectionId)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Section not found"));
-        if (assignment.getSections() == null) {
-            assignment.setSections(new java.util.ArrayList<>());
+
+        enforceAssignmentOwnership(assignment);
+        if (assignment.getStatus() != Assignment.Status.DRAFT) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                "Sections can only be changed while assignment is DRAFT");
         }
-        if (assignment.getSections().stream().noneMatch(existing -> existing.getId().equals(sectionId))) {
-            assignment.getSections().add(section);
+        // For TEACHER, also verify section ownership
+        User currentUser = currentUserService.getCurrentUser();
+        if (currentUser.getRole() == User.Role.TEACHER) {
+            Teacher teacher = currentUserService.getCurrentTeacher();
+            if (section.getTeacher() == null || !section.getTeacher().getId().equals(teacher.getId())) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Section is not assigned to you");
+            }
         }
+
+        List<Section> sections = assignment.getSections() != null
+            ? new ArrayList<>(assignment.getSections())
+            : new ArrayList<>();
+        if (sections.stream().noneMatch(existing -> existing.getId().equals(sectionId))) {
+            sections.add(section);
+        }
+        assignment.setSections(sections);
         assignmentRepository.save(assignment);
     }
 
@@ -222,21 +335,38 @@ public class AssignmentService {
     public void unassignSection(Long assignmentId, Long sectionId) {
         Assignment assignment = assignmentRepository.findById(assignmentId)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Assignment not found"));
+
+        enforceAssignmentOwnership(assignment);
+        if (assignment.getStatus() != Assignment.Status.DRAFT) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                "Sections can only be changed while assignment is DRAFT");
+        }
+
         if (assignment.getSections() != null) {
             assignment.setSections(assignment.getSections().stream()
-                .filter(section -> !section.getId().equals(sectionId))
+                .filter(s -> !s.getId().equals(sectionId))
                 .collect(Collectors.toList()));
         }
         assignmentRepository.save(assignment);
     }
 
-    private String submissionStatus(Long assignmentId, Long studentId) {
-        List<Submission> submissions = submissionRepository.findByAssignmentId(assignmentId);
-        return submissions.stream().anyMatch(submission -> submission.getStudent().getId().equals(studentId))
-            ? submissions.stream().filter(sub -> sub.getStudent().getId().equals(studentId))
-                .map(sub -> sub.getStatus().name())
-                .findFirst().orElse("PENDING")
-            : "PENDING";
+    /**
+     * Throws 403 if the current user is a TEACHER and does not own the assignment.
+     * ADMIN is always allowed.
+     */
+    private void enforceAssignmentOwnership(Assignment assignment) {
+        User currentUser = currentUserService.getCurrentUser();
+        if (currentUser.getRole() == User.Role.ADMIN) {
+            return; // ADMIN may access any assignment
+        }
+        Teacher teacher = currentUserService.getCurrentTeacher();
+        if (assignment.getTeacher() == null || !assignment.getTeacher().getId().equals(teacher.getId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Assignment belongs to another teacher");
+        }
     }
 
+    private String submissionStatus(Long assignmentId, Long studentId) {
+        Submission submission = submissionRepository.findByAssignmentIdAndStudentId(assignmentId, studentId);
+        return submission != null ? submission.getStatus().name() : "PENDING";
+    }
 }

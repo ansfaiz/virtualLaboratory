@@ -5,6 +5,7 @@ public record UserDTO(
     String name,
     String email,
     String role,
-    Long batchId
+    Long batchId,
+    boolean active
 ) {
 }
