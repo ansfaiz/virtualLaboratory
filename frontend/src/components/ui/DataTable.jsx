@@ -31,17 +31,17 @@ export default function DataTable({
     : data || []
 
   return (
-    <div className="w-full overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
+    <div className="w-full overflow-x-auto rounded-xl border border-[#E5DCCB] bg-[#FFFEFA]">
       <table className="w-full text-sm">
         <thead>
-          <tr className="bg-slate-50 dark:bg-slate-800/50">
+          <tr className="bg-[#F1EBDD]">
             {columns.map(col => (
               <th
                 key={col.key}
                 onClick={() => col.sortable && handleSort(col.key)}
                 className={cn(
-                  'text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider px-4 py-3 border-b border-slate-200 dark:border-slate-800 whitespace-nowrap',
-                  col.sortable && 'cursor-pointer hover:text-slate-700 dark:hover:text-slate-200 select-none',
+                  'text-left text-xs font-semibold text-[#817568] uppercase tracking-wider px-4 py-3 border-b border-[#E5DCCB] whitespace-nowrap',
+                  col.sortable && 'cursor-pointer hover:text-[#40352B] select-none',
                   col.className
                 )}
                 style={{ width: col.width }}
@@ -75,13 +75,13 @@ export default function DataTable({
                 key={row[rowKey] ?? i}
                 onClick={() => onRowClick?.(row)}
                 className={cn(
-                  'border-b border-slate-100 dark:border-slate-800/60 last:border-0',
-                  'hover:bg-slate-50/80 dark:hover:bg-slate-800/30 transition-colors',
+                  'border-b border-[#E5DCCB]/70 last:border-0',
+                  'hover:bg-[#F7F4EC] transition-colors',
                   onRowClick && 'cursor-pointer'
                 )}
               >
                 {columns.map(col => (
-                  <td key={col.key} className={cn('px-4 py-3 text-slate-700 dark:text-slate-300', col.tdClassName)}>
+                  <td key={col.key} className={cn('px-4 py-3 text-[#40352B]', col.tdClassName)}>
                     {col.render ? col.render(row[col.key], row) : row[col.key]}
                   </td>
                 ))}

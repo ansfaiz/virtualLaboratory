@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
 import { cn } from '../../utils'
 
@@ -19,25 +20,25 @@ export default function Modal({ open, onClose, title, children, size = 'md', foo
 
   if (!open) return null
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+  return createPortal(
+    <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
       {/* Backdrop */}
       <div
-        className="absolute inset-0 bg-black/60 backdrop-blur-sm animate-fade-in"
+        className="absolute inset-0 bg-[#40352B]/25 backdrop-blur-[2px] animate-fade-in"
         onClick={onClose}
       />
 
       {/* Panel */}
       <div className={cn(
-        'relative w-full bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 animate-slide-up flex flex-col max-h-[90vh]',
+        'relative w-full bg-[#FFFEFA] rounded-2xl shadow-card-hover border border-[#E5DCCB] animate-slide-up flex flex-col max-h-[90vh]',
         sizes[size]
       )}>
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-slate-800 shrink-0">
-          <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">{title}</h2>
+        <div className="flex items-center justify-between px-6 py-4 border-b border-[#E5DCCB] shrink-0">
+          <h2 className="font-serif text-lg font-semibold text-[#40352B]">{title}</h2>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 transition-colors"
+            className="p-1.5 rounded-lg hover:bg-[#F1EBDD] text-[#817568] hover:text-[#40352B] transition-colors"
           >
             <X className="h-4 w-4" />
           </button>
@@ -50,11 +51,12 @@ export default function Modal({ open, onClose, title, children, size = 'md', foo
 
         {/* Footer */}
         {footer && (
-          <div className="px-6 py-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-3 shrink-0">
+          <div className="px-6 py-4 border-t border-[#E5DCCB] bg-[#F1EBDD]/50 rounded-b-2xl flex items-center justify-end gap-3 shrink-0">
             {footer}
           </div>
         )}
       </div>
-    </div>
+    </div>,
+    document.body
   )
 }

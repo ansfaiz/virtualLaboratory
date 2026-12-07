@@ -135,10 +135,10 @@ export default function CreateAssignmentPage() {
       <div className="flex items-center justify-between mb-6 gap-4 flex-wrap">
         <div className="flex items-center gap-3">
           <Link to="/teacher/assignments"
-            className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-600 transition-colors">
+            className="p-1.5 rounded-lg hover:bg-[#F1EBDD] text-[#817568] hover:text-[#40352B] transition-colors">
             <ChevronLeft className="h-5 w-5" />
           </Link>
-          <p className="text-sm text-slate-500 dark:text-slate-400">
+          <p className="text-sm text-[#817568]">
             {isEdit ? `Editing assignment #${id}` : 'Create a new coding assignment'}
           </p>
         </div>
@@ -156,12 +156,12 @@ export default function CreateAssignmentPage() {
       </div>
 
       {/* Tabs */}
-      <div className="flex gap-1 bg-slate-100 dark:bg-slate-800/50 p-1 rounded-xl mb-6 w-fit">
+      <div className="flex gap-1 bg-[#F1EBDD] border border-[#E5DCCB] p-1 rounded-xl mb-6 w-fit">
         {tabs.map(t => (
           <button key={t} onClick={() => setActiveTab(t)}
             className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-all capitalize ${activeTab === t
-                ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-sm'
-                : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300'
+                ? 'bg-[#FFFEFA] text-[#40352B] shadow-paper'
+                : 'text-[#817568] hover:text-[#40352B]'
               }`}>
             {t === 'code' ? 'Starter Code' : t === 'sections' ? `Sections (${form.sectionIds.length})` : t}
           </button>
@@ -206,8 +206,8 @@ export default function CreateAssignmentPage() {
       {activeTab === 'code' && (
         <Card>
           <CardHeader>
-            <h3 className="font-medium text-slate-900 dark:text-slate-100">Starter Code</h3>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <h3 className="font-medium text-[#40352B]">Starter Code</h3>
+            <p className="text-xs text-[#817568] mt-0.5">
               This code will be pre-filled in the student&apos;s editor
             </p>
           </CardHeader>
@@ -225,8 +225,8 @@ export default function CreateAssignmentPage() {
       {activeTab === 'sections' && (
         <Card>
           <CardHeader>
-            <h3 className="font-medium text-slate-900 dark:text-slate-100">Assign to Sections</h3>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <h3 className="font-medium text-[#40352B]">Assign to Sections</h3>
+            <p className="text-xs text-[#817568] mt-0.5">
               Students in selected sections will see this assignment
             </p>
           </CardHeader>
@@ -236,32 +236,32 @@ export default function CreateAssignmentPage() {
                 Failed to load sections. Make sure you&apos;re logged in.
               </p>
             ) : sections.length === 0 ? (
-              <p className="text-sm text-slate-400 text-center py-4">
+              <p className="text-sm text-[#817568] text-center py-4">
                 No sections available yet
               </p>
             ) : (
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {sections.map(s => {
                   const selected = form.sectionIds.includes(s.id)
                   return (
                     <button key={s.id} onClick={() => toggleSection(s.id)}
                       className={`flex items-center gap-3 p-4 rounded-xl border-2 transition-all text-left ${selected
-                          ? 'border-lab-500 bg-lab-500/5 dark:bg-lab-500/10'
-                          : 'border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600'
+                          ? 'border-[#A87950] bg-walnut-50'
+                          : 'border-[#E5DCCB] bg-[#FFFEFA] hover:border-walnut-300'
                         }`}>
-                      <div className={`w-5 h-5 rounded-md border-2 flex items-center justify-center transition-all flex-shrink-0 ${selected ? 'border-lab-500 bg-lab-500' : 'border-slate-300 dark:border-slate-600'
+                      <div className={`w-5 h-5 rounded-md border-2 flex items-center justify-center transition-all flex-shrink-0 ${selected ? 'border-[#A87950] bg-[#A87950]' : 'border-[#E5DCCB]'
                         }`}>
                         {selected && (
-                          <svg className="w-3 h-3 text-white" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 12 12">
+                          <svg className="w-3 h-3 text-[#FFFEFA]" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 12 12">
                             <path d="M2 6l3 3 5-5" strokeLinecap="round" strokeLinejoin="round" />
                           </svg>
                         )}
                       </div>
                       <div>
-                        <p className={`text-sm font-medium ${selected ? 'text-lab-600 dark:text-lab-400' : 'text-slate-700 dark:text-slate-300'}`}>
+                        <p className={`text-sm font-medium ${selected ? 'text-walnut-700' : 'text-[#40352B]'}`}>
                           {s.name}
                         </p>
-                        <p className="text-xs text-slate-400 mt-0.5">
+                        <p className="text-xs text-[#817568] mt-0.5">
                           {s.studentCount ?? 0} students
                         </p>
                       </div>

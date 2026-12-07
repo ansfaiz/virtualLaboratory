@@ -1,12 +1,12 @@
 import { cn } from '../../utils'
 
 const variants = {
-  primary: 'bg-lab-500 hover:bg-lab-600 text-white shadow-sm hover:shadow-glow-blue',
-  secondary: 'bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200',
-  ghost: 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-400',
-  danger: 'bg-rose-500 hover:bg-rose-600 text-white shadow-sm',
-  success: 'bg-emerald-500 hover:bg-emerald-600 text-white shadow-sm hover:shadow-glow-green',
-  outline: 'border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300',
+  primary: 'bg-[#A87950] hover:bg-walnut-600 text-[#FFFEFA] shadow-paper',
+  secondary: 'bg-[#F1EBDD] hover:bg-[#E5DCCB] text-[#40352B] border border-[#E5DCCB]',
+  ghost: 'hover:bg-[#F1EBDD] text-[#817568] hover:text-[#40352B]',
+  danger: 'bg-rose-500 hover:bg-rose-600 text-[#FFFEFA] shadow-paper',
+  success: 'bg-[#87947A] hover:bg-sage-600 text-[#FFFEFA] shadow-paper',
+  outline: 'border border-[#E5DCCB] bg-[#FFFEFA] hover:bg-[#F1EBDD] text-[#40352B]',
 }
 
 const sizes = {
@@ -30,7 +30,7 @@ export default function Button({
   return (
     <button
       className={cn(
-        'inline-flex items-center justify-center font-medium transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-lab-500/30 disabled:opacity-50 disabled:cursor-not-allowed select-none',
+        'inline-flex items-center justify-center font-medium transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-walnut-500/30 disabled:opacity-50 disabled:cursor-not-allowed select-none',
         variants[variant],
         sizes[size],
         className

@@ -19,21 +19,21 @@ export const getInitials = (name = '') =>
 
 // Role colors
 export const roleColor = {
-  ADMIN:       'bg-violet-100 text-violet-700 dark:bg-violet-500/20 dark:text-violet-400',
-  TEACHER:     'bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-400',
-  STUDENT:     'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-400',
-  Coordinator: 'bg-blue-100 text-blue-700 dark:bg-blue-500/20 dark:text-blue-400',
-  Deen:        'bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-400',
+  ADMIN:       'bg-walnut-100 text-walnut-700 border border-walnut-200',
+  TEACHER:     'bg-amber-100 text-amber-700 border border-amber-200',
+  STUDENT:     'bg-sage-100 text-sage-700 border border-sage-200',
+  Coordinator: 'bg-[#F1EBDD] text-[#40352B] border border-[#E5DCCB]',
+  Deen:        'bg-rose-100 text-rose-700 border border-rose-200',
 }
 
 // Status colors
 export const statusColor = {
-  PENDING:   'bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-400',
-  SUBMITTED: 'bg-blue-100 text-blue-700 dark:bg-blue-500/20 dark:text-blue-400',
-  GRADED:    'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-400',
-  OVERDUE:   'bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-400',
-  PUBLISHED: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-400',
-  DRAFT:     'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300',
+  PENDING:   'bg-amber-100 text-amber-700 border border-amber-200',
+  SUBMITTED: 'bg-walnut-100 text-walnut-700 border border-walnut-200',
+  GRADED:    'bg-sage-100 text-sage-700 border border-sage-200',
+  OVERDUE:   'bg-rose-100 text-rose-700 border border-rose-200',
+  PUBLISHED: 'bg-sage-100 text-sage-700 border border-sage-200',
+  DRAFT:     'bg-[#F1EBDD] text-[#817568] border border-[#E5DCCB]',
 }
 
 // Language icon map (for display)

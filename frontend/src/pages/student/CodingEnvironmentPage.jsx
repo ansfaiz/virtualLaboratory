@@ -7,7 +7,6 @@ import {
 } from 'lucide-react'
 import Button from '../../components/ui/Button'
 import { useToast } from '../../components/ui/useToast'
-import { useTheme } from '../../context/useTheme'
 import { useFetch, useMutation } from '../../hooks'
 import { assignmentService, submissionService, languageService } from '../../services'
 import Skeleton from '../../components/ui/Skeleton'
@@ -19,7 +18,6 @@ export default function CodingEnvironmentPage() {
   const { id }     = useParams()
   const navigate   = useNavigate()
   const toast      = useToast()
-  const { theme }  = useTheme()
   const editorRef  = useRef(null)
 
   const [code, setCode]               = useState('')
@@ -126,20 +124,20 @@ export default function CodingEnvironmentPage() {
   }
 
   return (
-    <div className="h-[calc(100vh-64px)] flex flex-col -m-6 overflow-hidden">
+    <div className="h-[calc(100vh-64px)] flex flex-col -m-4 sm:-m-6 overflow-hidden">
       {/* Top Bar */}
-      <div className="flex items-center gap-3 px-4 py-3 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 shrink-0">
-        <Link to="/student/assignments" className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300">
+      <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 px-4 py-3 bg-[#FFFEFA] border-b border-[#E5DCCB] shrink-0">
+        <Link to="/student/assignments" className="text-[#817568] hover:text-[#40352B]">
           <ChevronLeft className="h-5 w-5" />
         </Link>
         <div className="flex-1 min-w-0">
-          <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">{assignment.title}</h2>
+          <h2 className="font-serif text-sm sm:text-base font-semibold text-[#40352B] truncate">{assignment.title}</h2>
         </div>
 
         {/* Language Selector — driven by GET /languages */}
         <select value={selectedLangId ?? ''}
           onChange={e => handleLangChange(e.target.value)}
-          className="px-3 py-1.5 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-lab-500/20 font-mono">
+          className="px-3 py-1.5 text-sm rounded-lg border border-[#E5DCCB] bg-[#F7F4EC] text-[#40352B] focus:outline-none focus:ring-2 focus:ring-[#A87950]/20 font-mono">
           {/* Show the assignment's primary language first, then all active languages */}
           {activeLangs.map(l => (
             <option key={l.id} value={l.id}>{l.icon} {l.name}</option>
@@ -147,7 +145,7 @@ export default function CodingEnvironmentPage() {
         </select>
 
         <button onClick={resetCode}
-          className="p-1.5 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-600 transition-colors"
+          className="p-1.5 rounded-md hover:bg-[#F1EBDD] text-[#817568] hover:text-[#40352B] transition-colors"
           title="Reset to starter code">
           <RefreshCw className="h-4 w-4" />
         </button>
@@ -161,23 +159,23 @@ export default function CodingEnvironmentPage() {
       </div>
 
       {/* Main Layout */}
-      <div className="flex-1 flex overflow-hidden">
+      <div className="flex-1 flex flex-col md:flex-row overflow-hidden">
         {/* Left — Problem */}
-        <div className={`flex flex-col border-r border-slate-200 dark:border-slate-800 transition-all duration-200 ${descOpen ? 'w-80 xl:w-96' : 'w-10'}`}>
+        <div className={`flex flex-col bg-[#FFFEFA] border-b md:border-b-0 md:border-r border-[#E5DCCB] transition-all duration-200 ${descOpen ? 'h-48 md:h-auto md:w-80 xl:w-96' : 'h-10 md:h-auto md:w-10'}`}>
           <button onClick={() => setDescOpen(!descOpen)}
-            className="flex items-center gap-2 px-3 py-2.5 border-b border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors text-sm text-slate-600 dark:text-slate-400 shrink-0">
-            <BookOpen className="h-4 w-4 shrink-0" />
+            className="flex items-center gap-2 px-3 py-2.5 border-b border-[#E5DCCB] hover:bg-[#F7F4EC] transition-colors text-sm text-[#40352B] shrink-0">
+            <BookOpen className="h-4 w-4 shrink-0 text-[#A87950]" />
             {descOpen && <span className="font-medium">Problem</span>}
             <ChevronRight className={`h-3.5 w-3.5 ml-auto shrink-0 transition-transform ${descOpen ? 'rotate-180' : ''}`} />
           </button>
           {descOpen && (
             <div className="flex-1 overflow-y-auto p-4">
               <div className="flex items-center gap-3 mb-4 flex-wrap">
-                <span className="text-xs text-slate-500">Max:</span>
+                <span className="text-xs text-[#817568]">Max:</span>
                 <span className="code-chip font-semibold">{assignment.maxScore} pts</span>
                 {currentLang && <span className="code-chip">{currentLang.icon} {currentLang.name}</span>}
               </div>
-              <div className="prose-sm text-sm text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-wrap">
+              <div className="prose-sm text-sm text-[#40352B] leading-relaxed whitespace-pre-wrap">
                 {assignment.description}
               </div>
             </div>
@@ -185,7 +183,7 @@ export default function CodingEnvironmentPage() {
         </div>
 
         {/* Center — Editor + Console */}
-        <div className="flex-1 flex flex-col overflow-hidden min-w-0">
+        <div className="flex-1 flex flex-col overflow-hidden min-w-0 bg-[#FFFEFA]">
           <div className="flex-1" style={{ minHeight: 0 }}>
             <Editor
               height="100%"
@@ -193,7 +191,7 @@ export default function CodingEnvironmentPage() {
               language={monacoLanguageMap[currentLang?.name?.toLowerCase()] || 'plaintext'}
               value={code}
               onChange={val => setCode(val || '')}
-              theme={theme === 'dark' ? 'vs-dark' : 'vs-light'}
+              theme="vs"
               options={{
                 fontSize: 14,
                 fontFamily: '"JetBrains Mono", monospace',
@@ -214,11 +212,11 @@ export default function CodingEnvironmentPage() {
           </div>
 
           {/* Console */}
-          <div className={`border-t border-slate-200 dark:border-slate-800 bg-slate-900 dark:bg-slate-950 flex flex-col transition-all duration-200 ${consoleOpen ? 'h-52' : 'h-10'}`}>
-            <div className="flex items-center gap-3 px-4 py-2 border-b border-slate-800 shrink-0">
+          <div className={`border-t border-[#E5DCCB] bg-[#F7F4EC] flex flex-col transition-all duration-200 ${consoleOpen ? 'h-52' : 'h-10'}`}>
+            <div className="flex items-center gap-3 px-4 py-2 border-b border-[#E5DCCB] bg-[#F1EBDD] shrink-0">
               <button onClick={() => setConsoleOpen(!consoleOpen)}
-                className="flex items-center gap-2 text-slate-400 hover:text-slate-300 transition-colors">
-                <Terminal className="h-4 w-4" />
+                className="flex items-center gap-2 text-[#40352B] hover:text-[#A87950] transition-colors">
+                <Terminal className="h-4 w-4 text-[#A87950]" />
                 <span className="text-xs font-medium font-mono">Console</span>
                 <ChevronDown className={`h-3.5 w-3.5 transition-transform ${consoleOpen ? '' : '-rotate-90'}`} />
               </button>
@@ -229,41 +227,41 @@ export default function CodingEnvironmentPage() {
                     {['output', 'input'].map(t => (
                       <button key={t} onClick={() => setActiveConsoleTab(t)}
                         className={`px-3 py-0.5 rounded text-xs font-medium capitalize transition-colors ${
-                          activeConsoleTab === t ? 'bg-slate-700 text-slate-200' : 'text-slate-500 hover:text-slate-300'
+                          activeConsoleTab === t ? 'bg-[#FFFEFA] text-[#40352B] border border-[#E5DCCB] shadow-paper' : 'text-[#817568] hover:text-[#40352B]'
                         }`}>{t}</button>
                     ))}
                   </div>
                   <div className="ml-auto flex items-center gap-2">
-                    {consoleState === 'running' && <div className="flex items-center gap-1.5 text-amber-400 text-xs"><Loader2 className="h-3 w-3 animate-spin" /><span>Running...</span></div>}
-                    {consoleState === 'success' && <div className="flex items-center gap-1.5 text-emerald-400 text-xs"><CheckCircle2 className="h-3 w-3" /><span>Completed</span></div>}
-                    {consoleState === 'error'   && <div className="flex items-center gap-1.5 text-rose-400 text-xs"><AlertCircle className="h-3 w-3" /><span>Error</span></div>}
+                    {consoleState === 'running' && <div className="flex items-center gap-1.5 text-amber-600 text-xs"><Loader2 className="h-3 w-3 animate-spin" /><span>Running...</span></div>}
+                    {consoleState === 'success' && <div className="flex items-center gap-1.5 text-sage-700 text-xs"><CheckCircle2 className="h-3 w-3" /><span>Completed</span></div>}
+                    {consoleState === 'error'   && <div className="flex items-center gap-1.5 text-rose-600 text-xs"><AlertCircle className="h-3 w-3" /><span>Error</span></div>}
                   </div>
                 </>
               )}
             </div>
 
             {consoleOpen && (
-              <div className="flex-1 overflow-auto p-4">
+              <div className="flex-1 overflow-auto p-4 bg-[#FFFEFA]">
                 {activeConsoleTab === 'output' ? (
                   <div>
                     {/* stdout from POST /submissions/run */}
                     {output && (
-                      <pre className="font-mono text-xs leading-relaxed whitespace-pre-wrap text-emerald-400 mb-2">{output}</pre>
+                      <pre className="font-mono text-xs leading-relaxed whitespace-pre-wrap text-sage-700 mb-2">{output}</pre>
                     )}
                     {/* stderr from POST /submissions/run */}
                     {stderr && (
-                      <pre className="font-mono text-xs leading-relaxed whitespace-pre-wrap text-rose-400">{stderr}</pre>
+                      <pre className="font-mono text-xs leading-relaxed whitespace-pre-wrap text-rose-600">{stderr}</pre>
                     )}
                     {!output && !stderr && (
-                      <pre className="font-mono text-xs leading-relaxed whitespace-pre-wrap text-slate-600">{CONSOLE_PLACEHOLDER}</pre>
+                      <pre className="font-mono text-xs leading-relaxed whitespace-pre-wrap text-[#817568]">{CONSOLE_PLACEHOLDER}</pre>
                     )}
                   </div>
                 ) : (
                   <div className="space-y-2">
-                    <p className="text-xs text-slate-500 font-mono">Custom stdin (optional) — sent as POST /submissions/run stdin:</p>
+                    <p className="text-xs text-[#817568] font-mono">Custom stdin (optional) — sent as POST /submissions/run stdin:</p>
                     <textarea value={customInput} onChange={e => setCustomInput(e.target.value)}
                       placeholder={"5 6\n0 1\n0 2\n..."}
-                      className="w-full h-24 bg-slate-800 border border-slate-700 rounded-lg p-3 font-mono text-xs text-slate-300 placeholder-slate-600 focus:outline-none focus:ring-1 focus:ring-lab-500/50 resize-none" />
+                      className="w-full h-24 bg-[#F7F4EC] border border-[#E5DCCB] rounded-lg p-3 font-mono text-xs text-[#40352B] placeholder-[#817568]/70 focus:outline-none focus:ring-2 focus:ring-[#A87950]/20 focus:border-[#A87950] resize-none" />
                   </div>
                 )}
               </div>

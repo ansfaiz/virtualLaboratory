@@ -66,8 +66,8 @@ export default function AssignmentsListPage() {
       key: 'title', label: 'Assignment', sortable: true,
       render: (val, row) => (
         <div>
-          <p className="font-medium text-slate-800 dark:text-slate-200">{val}</p>
-          <p className="text-xs text-slate-500 truncate max-w-xs">{row.description?.split('\n')[0]}</p>
+          <p className="font-medium text-[#40352B]">{val}</p>
+          <p className="text-xs text-[#817568] truncate max-w-xs">{row.description?.split('\n')[0]}</p>
         </div>
       )
     },
@@ -81,7 +81,7 @@ export default function AssignmentsListPage() {
     { key: 'sectionIds', label: 'Sections',
       render: val => val?.length
         ? val.map(s => <span key={s} className="code-chip mr-1">#{s}</span>)
-        : <span className="text-slate-400 text-xs">—</span>
+        : <span className="text-[#817568] text-xs">—</span>
     },
     { key: 'dueDate', label: 'Due', sortable: true, render: val => formatDate(val) },
     {
@@ -94,14 +94,14 @@ export default function AssignmentsListPage() {
             </Button>
           )}
           <Link to={`/teacher/assignments/${row.id}/edit`} onClick={e => e.stopPropagation()}>
-            <button className="p-1.5 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-lab-500 transition-colors">
+            <button className="p-1.5 rounded-md hover:bg-[#F1EBDD] text-[#817568] hover:text-[#A87950] transition-colors">
               <Pencil className="h-3.5 w-3.5" />
             </button>
           </Link>
           {row.status === 'DRAFT' && (
             <button
               onClick={e => { e.stopPropagation(); setDeleteModal({ open: true, item: row }) }}
-              className="p-1.5 rounded-md hover:bg-rose-50 dark:hover:bg-rose-900/20 text-slate-400 hover:text-rose-500 transition-colors">
+              className="p-1.5 rounded-md hover:bg-rose-50 text-[#817568] hover:text-rose-500 transition-colors">
               <Trash2 className="h-3.5 w-3.5" />
             </button>
           )}
@@ -115,12 +115,12 @@ export default function AssignmentsListPage() {
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div className="flex items-center gap-3 flex-wrap">
           <SearchInput value={search} onChange={setSearch} placeholder="Search assignments..." className="max-w-xs" />
-          <div className="flex gap-2">
+          <div className="flex gap-1.5 flex-wrap">
             {['ALL', 'DRAFT', 'PUBLISHED'].map(s => (
               <button key={s} onClick={() => setFilterStatus(s)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
-                  filterStatus === s ? 'bg-lab-500 text-white'
-                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700'
+                  filterStatus === s ? 'bg-[#A87950] text-[#FFFEFA]'
+                  : 'bg-[#F1EBDD] border border-[#E5DCCB] text-[#40352B] hover:bg-[#E5DCCB]/70'
                 }`}>{s}</button>
             ))}
           </div>
@@ -146,8 +146,8 @@ export default function AssignmentsListPage() {
           <Button variant="danger" loading={deleting} onClick={handleDelete}>Delete</Button>
         </>}
       >
-        <p className="text-sm text-slate-600 dark:text-slate-400">
-          Delete <strong className="text-slate-900 dark:text-slate-100">{deleteModal.item?.title}</strong>? Only DRAFT assignments can be deleted.
+        <p className="text-sm text-[#817568]">
+          Delete <strong className="text-[#40352B]">{deleteModal.item?.title}</strong>? Only DRAFT assignments can be deleted.
         </p>
       </Modal>
     </div>

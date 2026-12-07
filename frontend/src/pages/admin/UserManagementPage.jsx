@@ -35,7 +35,9 @@ export default function UserManagementPage() {
     u.email.toLowerCase().includes(debouncedSearch.toLowerCase())
   )
 
-  const { mutate: createUser, loading: creating } = useMutation(userService.create)
+  const { mutate: createUser, loading: creatingUser } = useMutation(userService.create)
+  const { mutate: createAdminUser, loading: creatingAdmin } = useMutation(userService.createAdmin)
+  const creating = creatingUser || creatingAdmin
   const { mutate: updateUser, loading: updating } = useMutation((data) => userService.update(modal.user?.id, data))
   const { mutate: deleteUser, loading: deleting } = useMutation((id) => userService.delete(id))
 
@@ -49,8 +51,13 @@ export default function UserManagementPage() {
     if (!form.name || !form.email) return
     try {
       if (modal.mode === 'create') {
-        // POST /users → UserDTO
-        await createUser({ name: form.name, email: form.email, password: form.password, role: form.role, ...(form.batchId && { batchId: Number(form.batchId) }) })
+        if (form.role === 'TEACHER' || form.role === 'ADMIN') {
+          // POST /users/admin → UserDTO
+          await createAdminUser({ name: form.name, email: form.email, password: form.password, role: form.role })
+        } else {
+          // POST /users → UserDTO
+          await createUser({ name: form.name, email: form.email, password: form.password, role: form.role, ...(form.batchId && { batchId: Number(form.batchId) }) })
+        }
         toast('User created successfully', 'success')
       } else {
         // PUT /users/:id → UserDTO
@@ -78,8 +85,8 @@ export default function UserManagementPage() {
         <div className="flex items-center gap-2.5">
           <Avatar name={row.name} size="sm" />
           <div>
-            <p className="font-medium text-slate-800 dark:text-slate-200">{row.name}</p>
-            <p className="text-xs text-slate-500">{row.email}</p>
+            <p className="font-medium text-[#40352B]">{row.name}</p>
+            <p className="text-xs text-[#817568]">{row.email}</p>
           </div>
         </div>
       )
@@ -87,16 +94,16 @@ export default function UserManagementPage() {
     { key: 'role', label: 'Role', sortable: true,
       render: (val) => <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${roleColor[val]}`}>{val}</span>
     },
-    { key: 'batchId', label: 'Batch', render: (val) => <span className="text-sm text-slate-500">{val ?? '—'}</span> },
+    { key: 'batchId', label: 'Batch', render: (val) => <span className="text-sm text-[#817568]">{val ?? '—'}</span> },
     { key: 'actions', label: '',
       render: (_, row) => (
         <div className="flex items-center gap-1 justify-end">
           <button onClick={(e) => { e.stopPropagation(); openEdit(row) }}
-            className="p-1.5 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-lab-500 transition-colors">
+            className="p-1.5 rounded-md hover:bg-[#F1EBDD] text-[#817568] hover:text-[#A87950] transition-colors">
             <Pencil className="h-3.5 w-3.5" />
           </button>
           <button onClick={(e) => { e.stopPropagation(); setDeleteModal({ open: true, user: row }) }}
-            className="p-1.5 rounded-md hover:bg-rose-50 dark:hover:bg-rose-900/20 text-slate-400 hover:text-rose-500 transition-colors">
+            className="p-1.5 rounded-md hover:bg-rose-50 text-[#817568] hover:text-rose-500 transition-colors">
             <Trash2 className="h-3.5 w-3.5" />
           </button>
         </div>
@@ -106,20 +113,21 @@ export default function UserManagementPage() {
 
   return (
     <div className="space-y-5 animate-slide-up">
-      <div className="flex items-center justify-between">
-        <p className="text-sm text-slate-500">{usersPage?.totalElements ?? 0} total users</p>
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <p className="text-sm text-[#817568]">{usersPage?.totalElements ?? 0} total users</p>
         <Button icon={Plus} onClick={openCreate}>Add User</Button>
       </div>
 
       <Card>
         <div className="p-4 flex flex-col sm:flex-row gap-3">
           <SearchInput value={search} onChange={setSearch} placeholder="Search by name or email..." className="flex-1" />
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-1.5">
             {['ALL', 'ADMIN', 'TEACHER', 'STUDENT', 'Coordinator', 'Deen'].map(r => (
               <button key={r} onClick={() => { setFilterRole(r); setPage(0) }}
                 className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
-                  filterRole === r ? 'bg-lab-500 text-white'
-                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700'
+                  filterRole === r
+                    ? 'bg-[#A87950] text-[#FFFEFA]'
+                    : 'bg-[#F1EBDD] border border-[#E5DCCB] text-[#40352B] hover:bg-[#E5DCCB]/70'
                 }`}>{r}</button>
             ))}
           </div>
@@ -167,8 +175,8 @@ export default function UserManagementPage() {
           <Button variant="danger" loading={deleting} onClick={handleDelete}>Delete</Button>
         </>}
       >
-        <p className="text-sm text-slate-600 dark:text-slate-400">
-          Are you sure you want to delete <strong className="text-slate-900 dark:text-slate-100">{deleteModal.user?.name}</strong>? This action cannot be undone.
+        <p className="text-sm text-[#817568]">
+          Are you sure you want to delete <strong className="text-[#40352B]">{deleteModal.user?.name}</strong>? This action cannot be undone.
         </p>
       </Modal>
     </div>

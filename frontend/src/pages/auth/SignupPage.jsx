@@ -1,526 +1,429 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import {
   FlaskConical, Eye, EyeOff, Lock, Mail, User,
-  ArrowRight, CheckCircle2, ArrowLeft,
+  ArrowRight, CheckCircle2, ArrowLeft, BookMarked, Terminal, Award, Info,
 } from 'lucide-react'
 import { useAuth } from '../../context/useAuth'
-import apiClient from '../../services/apiClient'
+import { userService } from '../../services'
 
-// POST /users { name, email, password, role, batchId? } → UserDTO
-// Then auto-login via POST /auth/login
+// Public POST /api/users { name, email, password } creates a STUDENT account
+// Then auto-login via POST /api/auth/login
 
-// Valid role values per backend: ADMIN | STUDENT | TEACHER | Deen | Coordinator
-const ROLE_OPTIONS = [
-  {
-    value: 'STUDENT',
-    label: 'Student',
-    description: 'Code & submit assignments',
-    dot: 'bg-emerald-400',
-    bg: 'hover:bg-emerald-500/8',
-    border: 'hover:border-emerald-500/40',
-  },
-  {
-    value: 'TEACHER',
-    label: 'Teacher',
-    description: 'Create & grade assignments',
-    dot: 'bg-amber-400',
-    bg: 'hover:bg-amber-500/8',
-    border: 'hover:border-amber-500/40',
-  },
-  {
-    value: 'Coordinator',
-    label: 'Coordinator',
-    description: 'Manage sections & students',
-    dot: 'bg-lab-400',
-    bg: 'hover:bg-lab-500/8',
-    border: 'hover:border-lab-500/40',
-  },
-  {
-    value: 'Deen',
-    label: 'Deen',
-    description: 'Academic administration',
-    dot: 'bg-violet-400',
-    bg: 'hover:bg-violet-500/8',
-    border: 'hover:border-violet-500/40',
-  },
-]
-
-const ROLE_ROUTES = {
-  ADMIN:       '/admin',
-  TEACHER:     '/teacher',
-  STUDENT:     '/student',
-  Coordinator: '/admin',   // redirect coordinators to admin dashboard
-  Deen:        '/admin',   // redirect deen to admin dashboard
-}
-
-const FEATURES = [
-  { icon: '🚀', label: 'Start in seconds',    sub: 'No setup required' },
-  { icon: '💡', label: 'AI-powered hints',    sub: 'Learn as you code' },
-  { icon: '📈', label: 'Track your progress', sub: 'Scores, streaks & ranks' },
+const HIGHLIGHTS = [
+  { icon: Terminal, label: 'Ready-to-use workspace', sub: 'Code directly in your browser without local setup' },
+  { icon: BookMarked, label: 'Assigned lab modules', sub: 'View due dates, problem statements, and starter templates' },
+  { icon: Award, label: 'Grades & instructor feedback', sub: 'Track scores and review comments in one place' },
 ]
 
 // Password strength helper
 function getStrength(pw) {
   let score = 0
-  if (pw.length >= 8)              score++
-  if (/[A-Z]/.test(pw))           score++
-  if (/[0-9]/.test(pw))           score++
+  if (pw.length >= 8)            score++
+  if (/[A-Z]/.test(pw))          score++
+  if (/[0-9]/.test(pw))          score++
   if (/[^A-Za-z0-9]/.test(pw))   score++
-  return score   // 0–4
+  return score // 0–4
 }
 
 const STRENGTH_LABEL = ['', 'Weak', 'Fair', 'Good', 'Strong']
-const STRENGTH_COLOR = ['', 'bg-rose-500', 'bg-amber-500', 'bg-lab-500', 'bg-emerald-500']
-const STRENGTH_TEXT  = ['', 'text-rose-400', 'text-amber-400', 'text-lab-400', 'text-emerald-400']
+const STRENGTH_COLOR = ['', 'bg-rose-500', 'bg-amber-500', 'bg-[#A87950]', 'bg-[#87947A]']
+const STRENGTH_TEXT  = ['', 'text-rose-600', 'text-amber-600', 'text-walnut-600', 'text-sage-600']
+
+function getSignupErrorMessage(err) {
+  if (!err?.response) {
+    return 'Unable to reach the server. Please check your connection and try again.'
+  }
+  const { status } = err.response
+  if (status === 400) {
+    return 'Invalid input. Please check your name, email, and password and try again.'
+  }
+  if (status === 409) {
+    return 'An account with this email already exists.'
+  }
+  return 'Unable to complete registration right now. Please try again later.'
+}
 
 export default function SignupPage() {
   const navigate = useNavigate()
   const { login } = useAuth()
 
-  // Clear any stale session on mount so signup goes out without a token
-  useEffect(() => {
-    localStorage.removeItem('vlab_token')
-    localStorage.removeItem('vlab_user')
-  }, [])
-
   const [form, setForm] = useState({
-    name: '', email: '', password: '', confirm: '', role: 'STUDENT', batchId: '',
+    name: '', email: '', password: '', confirm: '',
   })
-  const [showPassword, setShowPassword]   = useState(false)
-  const [showConfirm,  setShowConfirm]    = useState(false)
-  const [loading, setLoading]             = useState(false)
-  const [error, setError]                 = useState('')
-  const [success, setSuccess]             = useState(false)
+  const [fieldErrors, setFieldErrors] = useState({})
+  const [showPassword, setShowPassword] = useState(false)
+  const [showConfirm, setShowConfirm]   = useState(false)
+  const [loading, setLoading]           = useState(false)
+  const [error, setError]               = useState('')
+  const [success, setSuccess]           = useState(false)
 
   const strength = getStrength(form.password)
 
-  const set = (key, val) => setForm(f => ({ ...f, [key]: val }))
+  const set = (key, val) => {
+    setForm(f => ({ ...f, [key]: val }))
+    if (fieldErrors[key]) setFieldErrors(fe => ({ ...fe, [key]: '' }))
+  }
 
   const validate = () => {
-    if (!form.name.trim())               return 'Full name is required'
-    if (!form.email.trim())              return 'Email is required'
-    if (!/\S+@\S+\.\S+/.test(form.email)) return 'Enter a valid email address'
-    if (form.password.length < 6)        return 'Password must be at least 6 characters'
-    if (form.password !== form.confirm)  return 'Passwords do not match'
+    const errs = {}
+    const trimmedName  = form.name.trim()
+    const trimmedEmail = form.email.trim()
+
+    if (!trimmedName) errs.name = 'Full name is required'
+    if (!trimmedEmail) errs.email = 'Email address is required'
+    else if (!/^\S+@\S+\.\S+$/.test(trimmedEmail)) errs.email = 'Enter a valid email address'
+    if (!form.password) errs.password = 'Password is required'
+    else if (form.password.length < 8) errs.password = 'Password must be at least 8 characters'
+    if (!form.confirm) errs.confirm = 'Please confirm your password'
+    else if (form.password !== form.confirm) errs.confirm = 'Passwords do not match'
+
+    setFieldErrors(errs)
+    if (Object.keys(errs).length > 0) {
+      return Object.values(errs)[0]
+    }
     return null
   }
 
   const handleSubmit = async (e) => {
     e.preventDefault()
+    if (loading || success) return
+
     setError('')
     const msg = validate()
     if (msg) { setError(msg); return }
 
+    const trimmedName  = form.name.trim()
+    const trimmedEmail = form.email.trim()
+
     setLoading(true)
     try {
-      // Step 1: POST /users — create the account
-      const payload = {
-        name:     form.name.trim(),
-        email:    form.email.trim(),
+      // Step 1: POST /api/users — create public Student account
+      await userService.create({
+        name:     trimmedName,
+        email:    trimmedEmail,
         password: form.password,
-        role:     form.role,
-        ...(form.role === 'STUDENT' && form.batchId && { batchId: Number(form.batchId) }),
-      }
-      await apiClient.post('/users', payload)
+      })
+    } catch (err) {
+      setSuccess(false)
+      setError(getSignupErrorMessage(err))
+      setLoading(false)
+      return
+    }
 
-      // Step 2: Brief success flash
-      setSuccess(true)
-      await new Promise(r => setTimeout(r, 600))
-
-      // Step 3: POST /auth/login — sign in with the same credentials
-      let user
-      try {
-        user = await login({ email: form.email.trim(), password: form.password })
-      } catch (loginErr) {
-        // Account was created but auto-login failed — redirect to login page
-        // so user can sign in manually (handles cases like admin-approval workflows)
+    // Step 2: Account created — auto-login with the same credentials
+    setSuccess(true)
+    try {
+      const user = await login({ email: trimmedEmail, password: form.password })
+      if (!user) {
         navigate('/login?registered=1')
         return
       }
-
-      navigate(ROLE_ROUTES[user.role] || '/student')
-    } catch (err) {
-      setSuccess(false)
-      const status = err?.response?.status
-      // Debug: log full error so we can see exactly what the backend returns
-      console.error('[Signup Error]', {
-        status,
-        data:    err?.response?.data,
-        message: err?.message,
-        url:     err?.config?.url,
-      })
-      setError(
-        status === 401 || status === 403
-          ? `Registration blocked (${status}). Check browser console for details.`
-          : status === 409
-            ? 'An account with this email already exists.'
-            : err?.response?.data?.message ||
-              err?.response?.data?.error   ||
-              `Error ${status ?? 'unknown'}: ${err?.message ?? 'Something went wrong.'}`
-      )
+      navigate('/student')
+    } catch {
+      // Account was created, but auto-login failed — redirect to login page
+      navigate('/login?registered=1')
     } finally {
       setLoading(false)
     }
   }
 
   return (
-    <div className="min-h-screen bg-[#080d18] flex overflow-hidden">
+    <div className="min-h-screen bg-[#F7F4EC] flex flex-col lg:flex-row">
 
-      {/* ── Left branding panel ─────────────────────────────────────────── */}
-      <div className="hidden lg:flex flex-col w-[52%] relative overflow-hidden p-14">
-        <div className="absolute inset-0 bg-gradient-to-br from-[#080d18] via-[#0a1428] to-[#080d18]" />
-        <div className="absolute inset-0 bg-grid-slate opacity-30" />
-        <div className="absolute top-1/4 left-1/3 w-[500px] h-[500px] bg-lab-600/10 rounded-full blur-[100px] pointer-events-none" />
-        <div className="absolute bottom-0 right-0 w-64 h-64 bg-lab-500/8 rounded-full blur-[80px] pointer-events-none" />
-        <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-lab-500/40 to-transparent" />
+      {/* ── Left Editorial / Library Panel ───────────────────────────────── */}
+      <aside className="hidden lg:flex flex-col w-[46%] xl:w-[48%] bg-[#EEE8DA] text-[#40352B] p-12 xl:p-14 border-r border-[#E5DCCB] relative overflow-hidden">
+        <div className="absolute top-0 inset-x-0 h-1 bg-[#87947A]" />
 
-        <div className="relative z-10 flex flex-col h-full">
-          {/* Logo */}
-          <div className="flex items-center gap-3">
-            <div className="relative">
-              <div className="absolute inset-0 bg-lab-500/30 rounded-xl blur-md" />
-              <div className="relative w-10 h-10 bg-gradient-to-br from-lab-400 to-lab-600 rounded-xl flex items-center justify-center shadow-glow-blue">
-                <FlaskConical className="h-5 w-5 text-white" strokeWidth={2} />
-              </div>
+        <div className="relative z-10 flex flex-col h-full justify-between">
+          {/* VLS Brand */}
+          <div className="flex items-center gap-3.5">
+            <div className="w-10 h-10 bg-[#A87950] rounded-xl flex items-center justify-center shadow-paper">
+              <FlaskConical className="h-5 w-5 text-[#FFFEFA]" strokeWidth={2} />
             </div>
             <div>
-              <p className="text-white font-bold text-base leading-none">Virtual Laboratory</p>
-              <p className="text-lab-400 text-[11px] font-mono mt-0.5 tracking-widest uppercase">University Platform</p>
+              <p className="font-serif text-lg font-bold text-[#40352B] leading-none">
+                Virtual Laboratory
+              </p>
+              <p className="text-[11px] font-medium text-[#A87950] mt-1 tracking-[0.14em] uppercase">
+                VLS Student Enrollment
+              </p>
             </div>
           </div>
 
-          {/* Hero copy */}
-          <div className="mt-auto mb-12">
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-lab-500/10 border border-lab-500/20 mb-6">
-              <span className="w-1.5 h-1.5 rounded-full bg-lab-400 animate-pulse-soft" />
-              <span className="text-xs font-medium text-lab-400 tracking-wide">Free to join — no credit card</span>
-            </div>
-
-            <h2 className="text-[2.6rem] font-bold text-white leading-[1.15] tracking-tight">
-              Join thousands<br />
-              of coders.<br />
-              <span className="text-transparent bg-clip-text bg-gradient-to-r from-lab-300 to-lab-500">
-                Start today.
-              </span>
+          {/* Editorial Copy */}
+          <div className="my-auto py-10 max-w-md">
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#87947A] mb-4">
+              Student Registration
+            </p>
+            <h2 className="font-serif text-4xl xl:text-[2.65rem] font-semibold text-[#40352B] leading-[1.15] tracking-tight">
+              Begin your laboratory coursework today.
             </h2>
-
-            <p className="text-slate-400 text-[15px] leading-relaxed mt-5 max-w-sm">
-              Create your account and get instant access to a full coding environment, assignments, and feedback.
+            <p className="text-[#817568] text-[15px] leading-relaxed mt-5">
+              Create your student account to access section assignments, run code in supported languages, and review instructor feedback.
             </p>
 
-            <div className="mt-10 space-y-3">
-              {FEATURES.map(f => (
-                <div key={f.label} className="flex items-center gap-3.5 group">
-                  <div className="w-9 h-9 rounded-xl bg-white/4 border border-white/6 flex items-center justify-center text-base shrink-0 group-hover:bg-lab-500/10 group-hover:border-lab-500/20 transition-colors">
-                    {f.icon}
+            <div className="mt-10 space-y-5">
+              {HIGHLIGHTS.map(({ icon: Icon, label, sub }) => (
+                <div key={label} className="flex items-start gap-3.5">
+                  <div className="w-9 h-9 rounded-lg bg-[#FFFEFA] border border-[#E5DCCB] shadow-paper flex items-center justify-center shrink-0 mt-0.5">
+                    <Icon className="h-4 w-4 text-[#87947A]" />
                   </div>
                   <div>
-                    <p className="text-sm font-medium text-slate-200">{f.label}</p>
-                    <p className="text-xs text-slate-500">{f.sub}</p>
+                    <p className="text-sm font-semibold text-[#40352B]">{label}</p>
+                    <p className="text-xs text-[#817568] mt-0.5 leading-relaxed">{sub}</p>
                   </div>
                 </div>
               ))}
             </div>
           </div>
 
-          {/* Stats */}
-          <div className="flex items-center gap-6 pt-6 border-t border-white/6">
-            {[{ value: '12k+', label: 'Students' }, { value: '340+', label: 'Assignments' }, { value: '98%', label: 'Uptime' }].map(s => (
-              <div key={s.label}>
-                <p className="text-xl font-bold text-white font-mono">{s.value}</p>
-                <p className="text-xs text-slate-500 mt-0.5">{s.label}</p>
-              </div>
-            ))}
+          <div className="pt-6 border-t border-[#E5DCCB] flex items-center justify-between text-xs text-[#817568]">
+            <span>Virtual Laboratory System</span>
+            <span className="font-mono text-[#87947A]">Student Portal</span>
           </div>
         </div>
-      </div>
+      </aside>
 
-      {/* ── Right form panel ────────────────────────────────────────────── */}
-      <div className="flex-1 flex items-center justify-center p-6 sm:p-10 relative">
-        <div className="absolute inset-0 bg-gradient-to-b from-[#080d18] via-[#090e1a] to-[#080d18]" />
-        <div className="absolute left-0 top-0 bottom-0 w-px bg-gradient-to-b from-transparent via-white/6 to-transparent" />
+      {/* ── Right Form Panel ─────────────────────────────────────────────── */}
+      <main className="flex-1 flex items-center justify-center p-5 sm:p-10">
+        <div className="w-full max-w-[440px] animate-slide-up">
 
-        <div className="relative w-full max-w-[400px] animate-slide-up">
-
-          {/* Mobile logo */}
-          <div className="flex items-center gap-2.5 mb-10 lg:hidden">
-            <div className="w-8 h-8 bg-gradient-to-br from-lab-400 to-lab-600 rounded-lg flex items-center justify-center">
-              <FlaskConical className="h-4 w-4 text-white" />
+          {/* Mobile / Tablet Logo */}
+          <div className="flex items-center gap-3 mb-8 lg:hidden">
+            <div className="w-9 h-9 bg-[#A87950] rounded-xl flex items-center justify-center shadow-paper">
+              <FlaskConical className="h-4 w-4 text-[#FFFEFA]" />
             </div>
-            <span className="text-white font-bold text-sm">Virtual Laboratory</span>
-          </div>
-
-          {/* Heading */}
-          <div className="mb-7">
-            <h1 className="text-[1.65rem] font-bold text-white tracking-tight leading-snug">
-              Create account
-            </h1>
-            <p className="text-slate-500 text-sm mt-1.5">
-              Fill in the details below to get started
-            </p>
-          </div>
-
-          {/* ── Role selector ── */}
-          <div className="mb-6">
-            <p className="text-[11px] font-semibold text-slate-600 uppercase tracking-[0.08em] mb-2.5">
-              I am joining as
-            </p>
-            <div className="grid grid-cols-2 gap-2">
-              {ROLE_OPTIONS.map(r => (
-                <button
-                  key={r.value}
-                  type="button"
-                  onClick={() => set('role', r.value)}
-                  className={[
-                    'relative flex flex-col items-start px-3 py-2.5 rounded-xl text-left',
-                    'border transition-all duration-200 overflow-hidden',
-                    form.role === r.value
-                      ? 'border-lab-500/50 bg-lab-500/8'
-                      : `border-white/6 bg-white/3 ${r.bg} ${r.border}`,
-                  ].join(' ')}
-                >
-                  {form.role === r.value && (
-                    <CheckCircle2 className="absolute top-2 right-2 h-3 w-3 text-lab-400" />
-                  )}
-                  <span className={`w-1.5 h-1.5 rounded-full mb-2 ${r.dot}`} />
-                  <span className="text-xs font-semibold text-slate-200 leading-none">{r.label}</span>
-                  <span className="text-[10px] text-slate-600 mt-1 leading-tight">{r.description}</span>
-                </button>
-              ))}
+            <div>
+              <p className="font-serif font-bold text-[#40352B] leading-none">
+                Virtual Laboratory
+              </p>
+              <p className="text-[11px] text-[#A87950] font-medium tracking-wider uppercase mt-0.5">
+                VLS Student Registration
+              </p>
             </div>
           </div>
 
-          {/* Divider */}
-          <div className="flex items-center gap-3 mb-5">
-            <div className="flex-1 h-px bg-white/6" />
-            <span className="text-[11px] text-slate-600 font-medium">account details</span>
-            <div className="flex-1 h-px bg-white/6" />
-          </div>
+          <div className="bg-[#FFFEFA] rounded-2xl border border-[#E5DCCB] shadow-card p-6 sm:p-8">
 
-          {/* ── Form ── */}
-          <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-
-            {/* Error banner */}
-            {error && (
-              <div className="flex items-start gap-2.5 p-3.5 rounded-xl bg-rose-500/8 border border-rose-500/20 animate-slide-up">
-                <div className="w-1.5 h-1.5 rounded-full bg-rose-400 mt-1.5 shrink-0" />
-                <p className="text-sm text-rose-400 leading-snug">{error}</p>
-              </div>
-            )}
-
-            {/* Success flash */}
-            {success && (
-              <div className="flex items-center gap-2.5 p-3.5 rounded-xl bg-emerald-500/8 border border-emerald-500/20 animate-slide-up">
-                <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
-                <p className="text-sm text-emerald-400">Account created! Signing you in…</p>
-              </div>
-            )}
-
-            {/* Full name */}
-            <div className="space-y-1.5">
-              <label className="block text-xs font-semibold text-slate-400 tracking-wide uppercase">
-                Full name
-              </label>
-              <div className="relative group">
-                <User className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-600 group-focus-within:text-lab-400 transition-colors duration-150" />
-                <input
-                  type="text"
-                  required
-                  autoComplete="name"
-                  value={form.name}
-                  onChange={e => set('name', e.target.value)}
-                  placeholder="John Doe"
-                  className={INPUT_CLS}
-                />
-              </div>
+            {/* Heading */}
+            <div className="mb-5">
+              <h1 className="font-serif text-2xl sm:text-[1.75rem] font-bold text-[#40352B] tracking-tight">
+                Create student account
+              </h1>
+              <p className="text-[#817568] text-sm mt-1">
+                Register below to access your student coding workspace.
+              </p>
             </div>
 
-            {/* Email */}
-            <div className="space-y-1.5">
-              <label className="block text-xs font-semibold text-slate-400 tracking-wide uppercase">
-                Email address
-              </label>
-              <div className="relative group">
-                <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-600 group-focus-within:text-lab-400 transition-colors duration-150" />
-                <input
-                  type="email"
-                  required
-                  autoComplete="email"
-                  value={form.email}
-                  onChange={e => set('email', e.target.value)}
-                  placeholder="you@university.edu"
-                  className={INPUT_CLS}
-                />
-              </div>
+            {/* Public signup notice */}
+            <div className="mb-5 flex items-start gap-2.5 p-3.5 rounded-xl bg-[#F1EBDD] border border-[#E5DCCB]">
+              <Info className="h-4 w-4 text-[#A87950] mt-0.5 shrink-0" />
+              <p className="text-xs text-[#40352B] leading-relaxed">
+                Public registration creates a <strong>Student</strong> account. Teacher and Admin accounts are provisioned by an authorized administrator.
+              </p>
             </div>
 
-            {/* Password */}
-            <div className="space-y-1.5">
-              <label className="block text-xs font-semibold text-slate-400 tracking-wide uppercase">
-                Password
-              </label>
-              <div className="relative group">
-                <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-600 group-focus-within:text-lab-400 transition-colors duration-150" />
-                <input
-                  type={showPassword ? 'text' : 'password'}
-                  required
-                  autoComplete="new-password"
-                  value={form.password}
-                  onChange={e => set('password', e.target.value)}
-                  placeholder="Min. 6 characters"
-                  className={`${INPUT_CLS} pr-11`}
-                />
-                <button type="button" tabIndex={-1}
-                  onClick={() => setShowPassword(v => !v)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-600 hover:text-slate-300 hover:bg-white/6 transition-all duration-150">
-                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </button>
-              </div>
+            <form onSubmit={handleSubmit} className="space-y-4" noValidate>
 
-              {/* Strength meter */}
-              {form.password && (
-                <div className="space-y-1 pt-0.5">
-                  <div className="flex gap-1">
-                    {[1, 2, 3, 4].map(i => (
-                      <div key={i}
-                        className={`h-1 flex-1 rounded-full transition-colors duration-300 ${
-                          i <= strength ? STRENGTH_COLOR[strength] : 'bg-white/8'
-                        }`}
-                      />
-                    ))}
-                  </div>
-                  {strength > 0 && (
-                    <p className={`text-[11px] font-medium ${STRENGTH_TEXT[strength]}`}>
-                      {STRENGTH_LABEL[strength]} password
-                    </p>
-                  )}
+              {/* Error banner */}
+              {error && (
+                <div className="flex items-start gap-2.5 p-3.5 rounded-xl bg-rose-50 border border-rose-200 animate-slide-up" role="alert">
+                  <div className="w-1.5 h-1.5 rounded-full bg-rose-500 mt-1.5 shrink-0" />
+                  <p className="text-sm text-rose-700 leading-snug">{error}</p>
                 </div>
               )}
-            </div>
 
-            {/* Confirm password */}
-            <div className="space-y-1.5">
-              <label className="block text-xs font-semibold text-slate-400 tracking-wide uppercase">
-                Confirm password
-              </label>
-              <div className="relative group">
-                <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-600 group-focus-within:text-lab-400 transition-colors duration-150" />
-                <input
-                  type={showConfirm ? 'text' : 'password'}
-                  required
-                  autoComplete="new-password"
-                  value={form.confirm}
-                  onChange={e => set('confirm', e.target.value)}
-                  placeholder="Re-enter password"
-                  className={[
-                    INPUT_CLS,
-                    'pr-11',
-                    form.confirm && form.confirm !== form.password
-                      ? 'border-rose-500/40 focus:border-rose-500/60'
-                      : form.confirm && form.confirm === form.password
-                        ? 'border-emerald-500/40 focus:border-emerald-500/60'
-                        : '',
-                  ].join(' ')}
-                />
-                <button type="button" tabIndex={-1}
-                  onClick={() => setShowConfirm(v => !v)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-600 hover:text-slate-300 hover:bg-white/6 transition-all duration-150">
-                  {showConfirm ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </button>
-                {/* Live match indicator */}
-                {form.confirm && form.confirm === form.password && (
-                  <CheckCircle2 className="absolute right-9 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-emerald-400 pointer-events-none" />
-                )}
-              </div>
-            </div>
+              {/* Success flash */}
+              {success && (
+                <div className="flex items-center gap-2.5 p-3.5 rounded-xl bg-sage-50 border border-sage-200 animate-slide-up">
+                  <CheckCircle2 className="h-4 w-4 text-sage-600 shrink-0" />
+                  <p className="text-sm text-sage-700">Account created! Signing you in…</p>
+                </div>
+              )}
 
-            {/* Batch ID — only for students */}
-            {form.role === 'STUDENT' && (
+              {/* Full name */}
               <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-slate-400 tracking-wide uppercase">
-                  Batch ID <span className="text-slate-700 normal-case font-normal">(optional — ask your instructor)</span>
+                <label htmlFor="signup-name" className="block text-xs font-semibold text-[#40352B] uppercase tracking-wide">
+                  Full name
                 </label>
-                <div className="relative group">
+                <div className="relative">
+                  <User className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#817568]" />
                   <input
-                    type="number"
-                    value={form.batchId}
-                    onChange={e => set('batchId', e.target.value)}
-                    placeholder="e.g. 1"
-                    className={INPUT_CLS}
+                    id="signup-name"
+                    type="text"
+                    required
+                    autoComplete="name"
+                    value={form.name}
+                    onChange={e => set('name', e.target.value)}
+                    placeholder="John Doe"
+                    className={`${INPUT_CLS} ${fieldErrors.name ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/20' : ''}`}
                   />
                 </div>
+                {fieldErrors.name && <p className="text-xs text-rose-600">{fieldErrors.name}</p>}
               </div>
-            )}
 
-            {/* Submit */}
-            <div className="pt-1">
-              <button
-                type="submit"
-                disabled={loading || success}
-                className={[
-                  'relative w-full flex items-center justify-center gap-2.5',
-                  'px-5 py-3 rounded-xl text-sm font-semibold',
-                  'bg-gradient-to-r from-lab-500 to-lab-600 text-white overflow-hidden',
-                  'shadow-[0_0_24px_-4px_rgba(14,118,253,0.5)]',
-                  'hover:shadow-[0_0_32px_-2px_rgba(14,118,253,0.65)]',
-                  'hover:from-lab-400 hover:to-lab-500',
-                  'active:scale-[0.98] transition-all duration-200',
-                  'focus:outline-none focus:ring-2 focus:ring-lab-500/40',
-                  'disabled:opacity-60 disabled:cursor-not-allowed disabled:scale-100',
-                ].join(' ')}
-              >
-                <span className="absolute inset-0 bg-gradient-to-r from-white/0 via-white/6 to-white/0 opacity-0 hover:opacity-100 transition-opacity duration-300" />
-                {loading ? (
-                  <>
-                    <svg className="animate-spin h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24">
-                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-                    </svg>
-                    <span>Creating account…</span>
-                  </>
-                ) : (
-                  <>
-                    <span>Create my account</span>
-                    <ArrowRight className="h-4 w-4 shrink-0" />
-                  </>
+              {/* Email */}
+              <div className="space-y-1.5">
+                <label htmlFor="signup-email" className="block text-xs font-semibold text-[#40352B] uppercase tracking-wide">
+                  Email address
+                </label>
+                <div className="relative">
+                  <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#817568]" />
+                  <input
+                    id="signup-email"
+                    type="email"
+                    required
+                    autoComplete="email"
+                    value={form.email}
+                    onChange={e => set('email', e.target.value)}
+                    placeholder="you@university.edu"
+                    className={`${INPUT_CLS} ${fieldErrors.email ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/20' : ''}`}
+                  />
+                </div>
+                {fieldErrors.email && <p className="text-xs text-rose-600">{fieldErrors.email}</p>}
+              </div>
+
+              {/* Password */}
+              <div className="space-y-1.5">
+                <label htmlFor="signup-password" className="block text-xs font-semibold text-[#40352B] uppercase tracking-wide">
+                  Password
+                </label>
+                <div className="relative">
+                  <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#817568]" />
+                  <input
+                    id="signup-password"
+                    type={showPassword ? 'text' : 'password'}
+                    required
+                    autoComplete="new-password"
+                    value={form.password}
+                    onChange={e => set('password', e.target.value)}
+                    placeholder="Min. 8 characters"
+                    className={`${INPUT_CLS} pr-11 ${fieldErrors.password ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/20' : ''}`}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(v => !v)}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-lg text-[#817568] hover:text-[#40352B] transition-colors"
+                  >
+                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
+                {fieldErrors.password && <p className="text-xs text-rose-600">{fieldErrors.password}</p>}
+
+                {/* Strength meter */}
+                {form.password && (
+                  <div className="space-y-1 pt-0.5">
+                    <div className="flex gap-1">
+                      {[1, 2, 3, 4].map(i => (
+                        <div
+                          key={i}
+                          className={`h-1 flex-1 rounded-full transition-colors duration-300 ${
+                            i <= strength ? STRENGTH_COLOR[strength] : 'bg-[#E5DCCB]'
+                          }`}
+                        />
+                      ))}
+                    </div>
+                    {strength > 0 && (
+                      <p className={`text-[11px] font-medium ${STRENGTH_TEXT[strength]}`}>
+                        {STRENGTH_LABEL[strength]} password
+                      </p>
+                    )}
+                  </div>
                 )}
-              </button>
-            </div>
+              </div>
 
-          </form>
+              {/* Confirm password */}
+              <div className="space-y-1.5">
+                <label htmlFor="signup-confirm" className="block text-xs font-semibold text-[#40352B] uppercase tracking-wide">
+                  Confirm password
+                </label>
+                <div className="relative">
+                  <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#817568]" />
+                  <input
+                    id="signup-confirm"
+                    type={showConfirm ? 'text' : 'password'}
+                    required
+                    autoComplete="new-password"
+                    value={form.confirm}
+                    onChange={e => set('confirm', e.target.value)}
+                    placeholder="Re-enter password"
+                    className={[
+                      INPUT_CLS,
+                      'pr-11',
+                      fieldErrors.confirm || (form.confirm && form.confirm !== form.password)
+                        ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/20'
+                        : form.confirm && form.confirm === form.password
+                          ? 'border-sage-400 focus:border-sage-500 focus:ring-sage-500/20'
+                          : '',
+                    ].join(' ')}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowConfirm(v => !v)}
+                    aria-label={showConfirm ? 'Hide confirm password' : 'Show confirm password'}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-lg text-[#817568] hover:text-[#40352B] transition-colors"
+                  >
+                    {showConfirm ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                  {form.confirm && form.confirm === form.password && (
+                    <CheckCircle2 className="absolute right-9 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-sage-500 pointer-events-none" />
+                  )}
+                </div>
+                {fieldErrors.confirm && <p className="text-xs text-rose-600">{fieldErrors.confirm}</p>}
+              </div>
 
-          {/* Sign in link */}
-          <p className="mt-6 text-center text-sm text-slate-600">
-            Already have an account?{' '}
-            <Link to="/login"
-              className="text-lab-400 hover:text-lab-300 font-medium transition-colors duration-150 inline-flex items-center gap-1">
-              <ArrowLeft className="h-3.5 w-3.5" />
-              Sign in
-            </Link>
+              {/* Submit */}
+              <div className="pt-1">
+                <button
+                  type="submit"
+                  disabled={loading || success}
+                  className="w-full flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold bg-[#A87950] hover:bg-walnut-600 text-[#FFFEFA] shadow-paper transition-colors focus:outline-none focus:ring-2 focus:ring-[#A87950]/40 disabled:opacity-60 disabled:cursor-not-allowed"
+                >
+                  {loading ? (
+                    <>
+                      <svg className="animate-spin h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24">
+                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                      </svg>
+                      <span>Creating account…</span>
+                    </>
+                  ) : (
+                    <>
+                      <span>Create student account</span>
+                      <ArrowRight className="h-4 w-4 shrink-0" />
+                    </>
+                  )}
+                </button>
+              </div>
+            </form>
+
+            {/* Sign in link */}
+            <p className="mt-6 text-center text-sm text-[#817568]">
+              Already have an account?{' '}
+              <Link
+                to="/login"
+                className="text-[#A87950] hover:underline font-semibold inline-flex items-center gap-1"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                Sign in
+              </Link>
+            </p>
+          </div>
+
+          <p className="mt-6 text-center text-xs text-[#817568]">
+            Virtual Laboratory &copy; {new Date().getFullYear()} · Academic Coding Platform
           </p>
-
-          {/* Footer */}
-          <p className="mt-6 text-center text-[11px] text-slate-700 leading-relaxed">
-            Virtual Laboratory &copy; {new Date().getFullYear()}
-            <span className="mx-1.5 text-slate-800">·</span>
-            Secure academic platform
-          </p>
-
         </div>
-      </div>
-
+      </main>
     </div>
   )
 }
 
-// Shared input class
 const INPUT_CLS = [
-  'w-full pl-10 pr-4 py-3 rounded-xl text-sm',
-  'bg-white/4 border border-white/8',
-  'text-slate-100 placeholder-slate-600',
-  'transition-all duration-150',
-  'focus:outline-none focus:bg-white/6 focus:border-lab-500/60',
-  'focus:ring-2 focus:ring-lab-500/15',
-  'hover:border-white/14 hover:bg-white/5',
+  'w-full pl-10 pr-4 py-2.5 rounded-xl text-sm',
+  'bg-[#FFFEFA] border border-[#E5DCCB]',
+  'text-[#40352B] placeholder-[#817568]/70',
+  'transition-colors focus:outline-none focus:border-[#A87950] focus:ring-2 focus:ring-[#A87950]/20',
 ].join(' ')
