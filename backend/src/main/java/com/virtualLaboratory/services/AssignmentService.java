@@ -57,6 +57,7 @@ public class AssignmentService {
      * ADMIN: returns all assignments (no teacher filter).
      * TEACHER: returns only their own assignments.
      */
+    @Transactional(readOnly = true)
     public Page<AssignmentDTO> getTeacherAssignments(String status, Long sectionId, Pageable pageable) {
         User currentUser = currentUserService.getCurrentUser();
 
@@ -108,6 +109,7 @@ public class AssignmentService {
         return assignmentMapper.toDto(assignmentRepository.save(assignment));
     }
 
+    @Transactional(readOnly = true)
     public AssignmentDTO getById(Long id) {
         Assignment assignment = assignmentRepository.findById(id)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Assignment not found"));
@@ -268,6 +270,7 @@ public class AssignmentService {
         return assignmentMapper.toDto(assignmentRepository.save(assignment));
     }
 
+    @Transactional(readOnly = true)
     public List<AssignmentWithStatusDTO> getStudentAssignments() {
         Student student = currentUserService.getCurrentStudent();
         if (student.getSection() == null) {

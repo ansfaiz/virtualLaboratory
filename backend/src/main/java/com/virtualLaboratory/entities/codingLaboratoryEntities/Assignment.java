@@ -19,8 +19,10 @@ public class Assignment {
     private Long id;
     private String title;
     @Lob
+    @Column(columnDefinition = "LONGTEXT")
     private String description;
     @Lob
+    @Column(columnDefinition = "LONGTEXT")
     private String starterCode;
     @ManyToOne
     @JoinColumn(name = "teacher_id")

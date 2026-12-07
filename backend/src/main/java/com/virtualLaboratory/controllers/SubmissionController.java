@@ -48,8 +48,8 @@ public class SubmissionController {
     }
 
     /**
-     * Code execution stub — STUDENT only.
-     * This endpoint returns a fixed message; real execution is not implemented.
+     * Executes student code via the configured provider-independent execution layer.
+     * STUDENT only — does not create an official Submission record.
      */
     @PostMapping("/run")
     @PreAuthorize("hasRole('STUDENT')")

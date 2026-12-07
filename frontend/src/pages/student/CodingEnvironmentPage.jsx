@@ -3,7 +3,7 @@ import { useParams, Link, useNavigate } from 'react-router-dom'
 import Editor from '@monaco-editor/react'
 import {
   Play, Send, ChevronLeft, ChevronDown, ChevronRight,
-  Terminal, BookOpen, CheckCircle2, AlertCircle, Loader2, RefreshCw
+  Terminal, BookOpen, CheckCircle2, AlertCircle, Loader2, RefreshCw, Clock
 } from 'lucide-react'
 import Button from '../../components/ui/Button'
 import { useToast } from '../../components/ui/useToast'
@@ -24,7 +24,8 @@ export default function CodingEnvironmentPage() {
   const [selectedLangId, setSelectedLangId] = useState(null)
   const [output, setOutput]           = useState('')
   const [stderr, setStderr]           = useState('')
-  const [consoleState, setConsoleState] = useState('idle') // idle | running | success | error
+  const [executionMs, setExecutionMs] = useState(null)
+  const [consoleState, setConsoleState] = useState('idle') // idle | running | success | executed | timeout | error
   const [consoleOpen, setConsoleOpen] = useState(true)
   const [descOpen, setDescOpen]       = useState(true)
   const [customInput, setCustomInput] = useState('')
@@ -54,6 +55,7 @@ export default function CodingEnvironmentPage() {
     setSelectedLangId(Number(langId))
     setOutput('')
     setStderr('')
+    setExecutionMs(null)
     setConsoleState('idle')
   }
 
@@ -68,11 +70,13 @@ export default function CodingEnvironmentPage() {
 
   const handleRun = async () => {
     if (!code.trim()) { toast('Write some code first', 'error'); return }
+    if (!selectedLangId) { toast('Select a language first', 'error'); return }
     setConsoleState('running')
     setConsoleOpen(true)
     setActiveConsoleTab('output')
     setOutput('')
     setStderr('')
+    setExecutionMs(null)
     try {
       const result = await runCode({
         code,
@@ -80,12 +84,25 @@ export default function CodingEnvironmentPage() {
         stdin: customInput || undefined,
       })
       // result: { stdout, stderr, exitCode, executionMs }
-      setOutput(result.stdout ?? '')
-      setStderr(result.stderr ?? '')
-      setConsoleState(result.exitCode === 0 ? 'success' : 'error')
+      const nextStdout = result.stdout ?? ''
+      const nextStderr = result.stderr ?? ''
+      setOutput(nextStdout)
+      setStderr(nextStderr)
+      setExecutionMs(result.executionMs ?? null)
+
+      const hasKnownExitCode = result.exitCode !== null && result.exitCode !== undefined
+      if (hasKnownExitCode) {
+        setConsoleState(result.exitCode === 0 ? 'success' : 'error')
+      } else if (nextStderr.trim()) {
+        setConsoleState('error')
+      } else {
+        setConsoleState('executed')
+      }
     } catch (e) {
-      setStderr(e.message)
-      setConsoleState('error')
+      const msg = e?.message || 'Execution failed'
+      const isTimeout = msg.toLowerCase().includes('timeout') || msg.toLowerCase().includes('timed out')
+      setStderr(msg)
+      setConsoleState(isTimeout ? 'timeout' : 'error')
     }
   }
 
@@ -232,9 +249,14 @@ export default function CodingEnvironmentPage() {
                     ))}
                   </div>
                   <div className="ml-auto flex items-center gap-2">
-                    {consoleState === 'running' && <div className="flex items-center gap-1.5 text-amber-600 text-xs"><Loader2 className="h-3 w-3 animate-spin" /><span>Running...</span></div>}
-                    {consoleState === 'success' && <div className="flex items-center gap-1.5 text-sage-700 text-xs"><CheckCircle2 className="h-3 w-3" /><span>Completed</span></div>}
-                    {consoleState === 'error'   && <div className="flex items-center gap-1.5 text-rose-600 text-xs"><AlertCircle className="h-3 w-3" /><span>Error</span></div>}
+                    {executionMs != null && consoleState !== 'running' && (
+                      <span className="text-[11px] font-mono text-[#817568]">{executionMs}ms</span>
+                    )}
+                    {consoleState === 'running'  && <div className="flex items-center gap-1.5 text-amber-600 text-xs"><Loader2 className="h-3 w-3 animate-spin" /><span>Running...</span></div>}
+                    {consoleState === 'success'  && <div className="flex items-center gap-1.5 text-sage-700 text-xs"><CheckCircle2 className="h-3 w-3" /><span>Completed</span></div>}
+                    {consoleState === 'executed' && <div className="flex items-center gap-1.5 text-[#40352B] text-xs"><Terminal className="h-3 w-3 text-[#A87950]" /><span>Executed (exit code n/a)</span></div>}
+                    {consoleState === 'timeout'  && <div className="flex items-center gap-1.5 text-amber-700 text-xs"><Clock className="h-3 w-3" /><span>Timed Out</span></div>}
+                    {consoleState === 'error'    && <div className="flex items-center gap-1.5 text-rose-600 text-xs"><AlertCircle className="h-3 w-3" /><span>Error</span></div>}
                   </div>
                 </>
               )}
@@ -244,16 +266,20 @@ export default function CodingEnvironmentPage() {
               <div className="flex-1 overflow-auto p-4 bg-[#FFFEFA]">
                 {activeConsoleTab === 'output' ? (
                   <div>
-                    {/* stdout from POST /submissions/run */}
+                    {/* stdout / combined provider output from POST /submissions/run */}
                     {output && (
-                      <pre className="font-mono text-xs leading-relaxed whitespace-pre-wrap text-sage-700 mb-2">{output}</pre>
+                      <pre className={`font-mono text-xs leading-relaxed whitespace-pre-wrap mb-2 ${consoleState === 'success' ? 'text-sage-700' : 'text-[#40352B]'}`}>{output}</pre>
                     )}
-                    {/* stderr from POST /submissions/run */}
+                    {/* stderr or provider error message from POST /submissions/run */}
                     {stderr && (
                       <pre className="font-mono text-xs leading-relaxed whitespace-pre-wrap text-rose-600">{stderr}</pre>
                     )}
                     {!output && !stderr && (
-                      <pre className="font-mono text-xs leading-relaxed whitespace-pre-wrap text-[#817568]">{CONSOLE_PLACEHOLDER}</pre>
+                      <pre className="font-mono text-xs leading-relaxed whitespace-pre-wrap text-[#817568]">
+                        {consoleState === 'success' || consoleState === 'executed'
+                          ? '// Program finished with no output.'
+                          : CONSOLE_PLACEHOLDER}
+                      </pre>
                     )}
                   </div>
                 ) : (
