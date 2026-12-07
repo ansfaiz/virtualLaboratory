@@ -8,9 +8,9 @@ import Skeleton from '../../components/ui/Skeleton'
 const CustomTooltip = ({ active, payload, label }) => {
   if (!active || !payload?.length) return null
   return (
-    <div className="bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 shadow-xl">
-      <p className="text-xs text-slate-400">{label}</p>
-      <p className="text-sm font-semibold text-white">{payload[0].value}</p>
+    <div className="bg-[#FFFEFA] border border-[#E5DCCB] rounded-lg px-3 py-2 shadow-card">
+      <p className="text-xs text-[#817568]">{label}</p>
+      <p className="text-sm font-semibold text-[#40352B]">{payload[0].value}</p>
     </div>
   )
 }
@@ -72,19 +72,19 @@ export default function ResultsPage() {
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
         <div className="xl:col-span-2">
           <Card>
-            <CardHeader><h3 className="font-semibold text-slate-900 dark:text-slate-100">Score History</h3></CardHeader>
+            <CardHeader><h3 className="font-serif text-base font-semibold text-[#40352B]">Score History</h3></CardHeader>
             <CardBody>
               {subsLoading ? <Skeleton className="h-48 rounded-xl" /> :
                 scoreHistory.length === 0 ? (
-                  <p className="text-sm text-slate-400 text-center py-8">No graded submissions yet</p>
+                  <p className="text-sm text-[#817568] text-center py-8">No graded submissions yet</p>
                 ) : (
                   <ResponsiveContainer width="100%" height={220}>
                     <BarChart data={scoreHistory} barCategoryGap="30%">
-                      <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
-                      <XAxis dataKey="name" tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} />
-                      <YAxis domain={[0, 'auto']} tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} />
+                      <CartesianGrid strokeDasharray="3 3" stroke="#E5DCCB" />
+                      <XAxis dataKey="name" tick={{ fontSize: 11, fill: '#817568' }} axisLine={false} tickLine={false} />
+                      <YAxis domain={[0, 'auto']} tick={{ fontSize: 11, fill: '#817568' }} axisLine={false} tickLine={false} />
                       <Tooltip content={<CustomTooltip />} />
-                      <Bar dataKey="score" fill="#0e76fd" radius={[6, 6, 0, 0]} />
+                      <Bar dataKey="score" fill="#A87950" radius={[6, 6, 0, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
                 )
@@ -94,13 +94,13 @@ export default function ResultsPage() {
         </div>
 
         <Card>
-          <CardHeader><h3 className="font-semibold text-slate-900 dark:text-slate-100">Skill Radar</h3></CardHeader>
+          <CardHeader><h3 className="font-serif text-base font-semibold text-[#40352B]">Skill Radar</h3></CardHeader>
           <CardBody>
             <ResponsiveContainer width="100%" height={200}>
               <RadarChart data={radarData}>
-                <PolarGrid stroke="#1e293b" />
-                <PolarAngleAxis dataKey="subject" tick={{ fontSize: 10, fill: '#64748b' }} />
-                <Radar name="Score" dataKey="A" stroke="#0e76fd" fill="#0e76fd" fillOpacity={0.15} strokeWidth={2} />
+                <PolarGrid stroke="#E5DCCB" />
+                <PolarAngleAxis dataKey="subject" tick={{ fontSize: 10, fill: '#817568' }} />
+                <Radar name="Score" dataKey="A" stroke="#87947A" fill="#87947A" fillOpacity={0.22} strokeWidth={2} />
               </RadarChart>
             </ResponsiveContainer>
           </CardBody>
@@ -108,35 +108,35 @@ export default function ResultsPage() {
       </div>
 
       <Card>
-        <CardHeader><h3 className="font-semibold text-slate-900 dark:text-slate-100">All Graded Submissions</h3></CardHeader>
+        <CardHeader><h3 className="font-serif text-base font-semibold text-[#40352B]">All Graded Submissions</h3></CardHeader>
         {subsLoading ? (
           <div className="p-4 space-y-3">{Array(3).fill(0).map((_, i) => <Skeleton key={i} className="h-14 rounded-lg" />)}</div>
         ) : gradedSubs.length === 0 ? (
-          <div className="px-5 py-10 text-center text-sm text-slate-400">No graded submissions yet</div>
+          <div className="px-5 py-10 text-center text-sm text-[#817568]">No graded submissions yet</div>
         ) : (
-          <div className="divide-y divide-slate-100 dark:divide-slate-800">
+          <div className="divide-y divide-[#E5DCCB]/70">
             {gradedSubs.map(s => {
               // maxScore not in SubmissionDTO — use 100 as fallback
               const max = 100
               const pct = s.marks / max
               return (
-                <div key={s.id} className="flex items-start gap-4 px-5 py-4 hover:bg-slate-50 dark:hover:bg-slate-800/30 transition-colors">
+                <div key={s.id} className="flex items-start gap-4 px-5 py-4 hover:bg-[#F7F4EC] transition-colors">
                   <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 font-mono font-bold text-sm ${
-                    pct >= 0.9 ? 'bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 dark:text-emerald-400' :
-                    pct >= 0.7 ? 'bg-amber-50 dark:bg-amber-900/20 text-amber-600 dark:text-amber-400' :
-                    'bg-rose-50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-400'
+                    pct >= 0.9 ? 'bg-sage-50 text-sage-700 border border-sage-200' :
+                    pct >= 0.7 ? 'bg-amber-50 text-amber-700 border border-amber-200' :
+                    'bg-rose-50 text-rose-700 border border-rose-200'
                   }`}>{s.marks}</div>
                   <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium text-slate-800 dark:text-slate-200">{titleFor(s.assignmentId)}</p>
-                    {s.feedback && <p className="text-xs text-slate-500 mt-0.5 italic">&quot;{s.feedback}&quot;</p>}
-                    {s.executionMs != null && <p className="text-xs text-slate-400 mt-0.5">{s.executionMs}ms · exit {s.exitCode}</p>}
+                    <p className="text-sm font-medium text-[#40352B]">{titleFor(s.assignmentId)}</p>
+                    {s.feedback && <p className="text-xs text-[#817568] mt-0.5 italic">&quot;{s.feedback}&quot;</p>}
+                    {s.executionMs != null && <p className="text-xs text-[#817568] mt-0.5">{s.executionMs}ms · exit {s.exitCode}</p>}
                   </div>
                   <div className="text-right shrink-0">
-                    <div className="h-1.5 w-24 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
-                      <div className={`h-full rounded-full ${pct >= 0.9 ? 'bg-emerald-500' : pct >= 0.7 ? 'bg-amber-500' : 'bg-rose-500'}`}
+                    <div className="h-1.5 w-24 bg-[#E5DCCB] rounded-full overflow-hidden">
+                      <div className={`h-full rounded-full ${pct >= 0.9 ? 'bg-[#87947A]' : pct >= 0.7 ? 'bg-amber-500' : 'bg-rose-500'}`}
                         style={{ width: `${Math.min(pct * 100, 100)}%` }} />
                     </div>
-                    <p className="text-xs text-slate-400 mt-1">{s.marks}/{max}</p>
+                    <p className="text-xs text-[#817568] mt-1">{s.marks}/{max}</p>
                   </div>
                 </div>
               )

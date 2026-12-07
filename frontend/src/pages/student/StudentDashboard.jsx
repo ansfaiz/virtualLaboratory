@@ -39,18 +39,21 @@ export default function StudentDashboard() {
 
   return (
     <div className="space-y-6 animate-slide-up">
-      <div className="flex items-center justify-between flex-wrap gap-3">
+      <div className="rounded-2xl bg-[#FFFEFA] border border-[#E5DCCB] p-5 sm:p-6 shadow-card flex items-center justify-between flex-wrap gap-3">
         <div>
-          <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100">
-            Welcome back, {user?.name?.split(' ')[0] ?? 'Student'} 👋
+          <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#A87950]">
+            Student Workspace
+          </p>
+          <h2 className="font-serif text-2xl font-bold text-[#40352B] mt-1">
+            Welcome back, {user?.name?.split(' ')[0] ?? 'Student'}
           </h2>
-          <p className="text-sm text-slate-500 mt-0.5">
-            You have <span className="text-amber-500 font-semibold">{stats?.pending ?? 0} pending</span> assignment{stats?.pending !== 1 ? 's' : ''}
+          <p className="text-sm text-[#817568] mt-0.5">
+            You have <span className="text-amber-600 font-semibold">{stats?.pending ?? 0} pending</span> assignment{stats?.pending !== 1 ? 's' : ''}
           </p>
         </div>
-        <div className="flex items-center gap-2 px-4 py-2 bg-amber-50 dark:bg-amber-900/20 rounded-xl border border-amber-200 dark:border-amber-800/30">
-          <Flame className="h-5 w-5 text-amber-500" />
-          <span className="text-sm font-semibold text-amber-600 dark:text-amber-400">{stats?.streak ?? 0} day streak</span>
+        <div className="flex items-center gap-2 px-4 py-2 bg-amber-50 rounded-xl border border-amber-200">
+          <Flame className="h-5 w-5 text-amber-600" />
+          <span className="text-sm font-semibold text-amber-700">{stats?.streak ?? 0} day streak</span>
         </div>
       </div>
 
@@ -68,8 +71,8 @@ export default function StudentDashboard() {
           <Card>
             <CardHeader>
               <div className="flex items-center justify-between">
-                <h3 className="font-semibold text-slate-900 dark:text-slate-100">My Assignments</h3>
-                <Link to="/student/assignments" className="text-xs text-lab-500 hover:text-lab-600 font-medium">
+                <h3 className="font-serif text-base font-semibold text-[#40352B]">My Assignments</h3>
+                <Link to="/student/assignments" className="text-xs text-[#A87950] hover:underline font-semibold">
                   View all ({assignments.length}) →
                 </Link>
               </div>
@@ -77,19 +80,19 @@ export default function StudentDashboard() {
             {assnLoading ? (
               <div className="p-4 space-y-3">{Array(3).fill(0).map((_, i) => <Skeleton key={i} className="h-14 rounded-lg" />)}</div>
             ) : upcomingAssignments.length === 0 ? (
-              <div className="px-5 py-10 text-center text-sm text-slate-400">🎉 All caught up! No pending assignments.</div>
+              <div className="px-5 py-10 text-center text-sm text-[#817568]">All caught up! No pending assignments.</div>
             ) : (
-              <div className="divide-y divide-slate-100 dark:divide-slate-800">
+              <div className="divide-y divide-[#E5DCCB]/70">
                 {upcomingAssignments.map(a => (
-                  <div key={a.id} className="flex items-center gap-4 px-5 py-4 hover:bg-slate-50 dark:hover:bg-slate-800/30 transition-colors">
-                    <div className="w-10 h-10 bg-slate-100 dark:bg-slate-800 rounded-xl flex items-center justify-center shrink-0">
-                      <BookMarked className="h-5 w-5 text-slate-400" />
+                  <div key={a.id} className="flex items-center gap-4 px-5 py-4 hover:bg-[#F7F4EC] transition-colors">
+                    <div className="w-10 h-10 bg-[#F1EBDD] border border-[#E5DCCB] rounded-xl flex items-center justify-center shrink-0">
+                      <BookMarked className="h-5 w-5 text-[#A87950]" />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium text-slate-800 dark:text-slate-200 truncate">{a.title}</p>
+                      <p className="text-sm font-medium text-[#40352B] truncate">{a.title}</p>
                       <div className="flex items-center gap-2 mt-0.5 flex-wrap">
                         <span className="code-chip">{getLanguageName(a.languageId)}</span>
-                        <span className="text-xs text-slate-400">Due {formatDate(a.dueDate)}</span>
+                        <span className="text-xs text-[#817568]">Due {formatDate(a.dueDate)}</span>
                       </div>
                     </div>
                     <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium shrink-0 ${statusColor[a.submissionStatus]}`}>
@@ -109,31 +112,31 @@ export default function StudentDashboard() {
 
         <Card>
           <CardHeader>
-            <h3 className="font-semibold text-slate-900 dark:text-slate-100">Recent Grades</h3>
+            <h3 className="font-serif text-base font-semibold text-[#40352B]">Recent Grades</h3>
           </CardHeader>
           <CardBody className="space-y-3">
             {subsLoading ? (
               Array(3).fill(0).map((_, i) => <Skeleton key={i} className="h-16 rounded-xl" />)
             ) : recentGrades.length === 0 ? (
-              <p className="text-sm text-slate-400 text-center py-4">No grades yet</p>
+              <p className="text-sm text-[#817568] text-center py-4">No grades yet</p>
             ) : recentGrades.map((s) => {
               // SubmissionDTO: marks is the score field
               const pct = s.marks / (s.maxScore ?? 100)
               return (
-                <div key={s.id} className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800">
+                <div key={s.id} className="p-3.5 rounded-xl bg-[#F7F4EC] border border-[#E5DCCB]">
                   <div className="flex items-center justify-between mb-2">
-                    <p className="text-sm font-medium text-slate-800 dark:text-slate-200 leading-snug truncate pr-2">
+                    <p className="text-sm font-medium text-[#40352B] leading-snug truncate pr-2">
                       {titleFor(s.assignmentId)}
                     </p>
                     <span className={`font-mono text-sm font-bold shrink-0 ${
-                      pct >= 0.9 ? 'text-emerald-500' : pct >= 0.7 ? 'text-amber-500' : 'text-rose-500'
+                      pct >= 0.9 ? 'text-sage-700' : pct >= 0.7 ? 'text-amber-600' : 'text-rose-600'
                     }`}>{s.marks}/{s.maxScore ?? 100}</span>
                   </div>
-                  <div className="h-1.5 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden mb-2">
-                    <div className={`h-full rounded-full ${pct >= 0.9 ? 'bg-emerald-500' : pct >= 0.7 ? 'bg-amber-500' : 'bg-rose-500'}`}
+                  <div className="h-1.5 bg-[#E5DCCB] rounded-full overflow-hidden mb-2">
+                    <div className={`h-full rounded-full ${pct >= 0.9 ? 'bg-[#87947A]' : pct >= 0.7 ? 'bg-amber-500' : 'bg-rose-500'}`}
                       style={{ width: `${pct * 100}%` }} />
                   </div>
-                  {s.feedback && <p className="text-xs text-slate-500 italic truncate">&quot;{s.feedback}&quot;</p>}
+                  {s.feedback && <p className="text-xs text-[#817568] italic truncate">&quot;{s.feedback}&quot;</p>}
                 </div>
               )
             })}

@@ -48,7 +48,7 @@ export default function StudentSubmissionsPage() {
     // SubmissionDTO uses `marks` for the score
     { key: 'marks', label: 'Score',
       render: val => val != null
-        ? <span className={`font-mono font-bold text-sm ${val >= 90 ? 'text-emerald-500' : val >= 70 ? 'text-amber-500' : 'text-rose-500'}`}>{val}</span>
+        ? <span className={`font-mono font-bold text-sm ${val >= 90 ? 'text-sage-600 dark:text-sage-400' : val >= 70 ? 'text-amber-600 dark:text-amber-400' : 'text-rose-500'}`}>{val}</span>
         : <span className="text-slate-400 text-sm">Pending</span>
     },
     { key: 'feedback', label: 'Feedback',

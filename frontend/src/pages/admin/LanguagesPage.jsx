@@ -68,7 +68,7 @@ export default function LanguagesPage() {
       render: (val, row) => (
         <div className="flex items-center gap-3">
           <span className="text-xl">{row.icon}</span>
-          <span className="font-semibold text-slate-800 dark:text-slate-200">{val}</span>
+          <span className="font-semibold text-[#40352B]">{val}</span>
         </div>
       )
     },
@@ -77,16 +77,16 @@ export default function LanguagesPage() {
     { key: 'active', label: 'Status',
       render: (val, row) => (
         <button onClick={() => handleToggle(row)}
-          className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ${val ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-600'}`}>
-          <span className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow transition-transform ${val ? 'translate-x-4.5' : 'translate-x-0.5'}`} />
+          className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ${val ? 'bg-[#87947A]' : 'bg-[#E5DCCB]'}`}>
+          <span className={`inline-block h-3.5 w-3.5 transform rounded-full bg-[#FFFEFA] shadow transition-transform ${val ? 'translate-x-4.5' : 'translate-x-0.5'}`} />
         </button>
       )
     },
     { key: 'actions', label: '',
       render: (_, row) => (
         <div className="flex gap-1 justify-end">
-          <button onClick={() => openEdit(row)} className="p-1.5 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-lab-500 transition-colors"><Pencil className="h-3.5 w-3.5" /></button>
-          <button onClick={() => setDeleteId(row.id)} className="p-1.5 rounded-md hover:bg-rose-50 dark:hover:bg-rose-900/20 text-slate-400 hover:text-rose-500 transition-colors"><Trash2 className="h-3.5 w-3.5" /></button>
+          <button onClick={() => openEdit(row)} className="p-1.5 rounded-md hover:bg-[#F1EBDD] text-[#817568] hover:text-[#A87950] transition-colors"><Pencil className="h-3.5 w-3.5" /></button>
+          <button onClick={() => setDeleteId(row.id)} className="p-1.5 rounded-md hover:bg-rose-50 text-[#817568] hover:text-rose-500 transition-colors"><Trash2 className="h-3.5 w-3.5" /></button>
         </div>
       )
     },
@@ -133,7 +133,7 @@ export default function LanguagesPage() {
           <Button variant="danger" loading={deleting} onClick={() => handleDelete(deleteId)}>Delete</Button>
         </>}
       >
-        <p className="text-sm text-slate-600 dark:text-slate-400">Delete this language? This will fail if existing assignments use it.</p>
+        <p className="text-sm text-[#817568]">Delete this language? This will fail if existing assignments use it.</p>
       </Modal>
     </div>
   )

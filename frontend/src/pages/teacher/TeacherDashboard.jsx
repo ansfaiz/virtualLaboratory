@@ -47,29 +47,29 @@ export default function TeacherDashboard() {
           <Card>
             <CardHeader>
               <div className="flex items-center justify-between">
-                <h3 className="font-semibold text-slate-900 dark:text-slate-100">Recent Submissions</h3>
-                <Link to="/teacher/submissions" className="text-xs text-lab-500 hover:text-lab-600 font-medium">View all →</Link>
+                <h3 className="font-serif text-base font-semibold text-[#40352B]">Recent Submissions</h3>
+                <Link to="/teacher/submissions" className="text-xs text-[#A87950] hover:underline font-semibold">View all →</Link>
               </div>
             </CardHeader>
             {subsLoading
               ? <div className="p-4 space-y-3">{Array(4).fill(0).map((_, i) => <Skeleton key={i} className="h-12 rounded-lg" />)}</div>
-              : <div className="divide-y divide-slate-100 dark:divide-slate-800">
+              : <div className="divide-y divide-[#E5DCCB]/70">
                   {recentSubmissions.length === 0
-                    ? <p className="px-5 py-8 text-sm text-center text-slate-400">No submissions yet</p>
+                    ? <p className="px-5 py-8 text-sm text-center text-[#817568]">No submissions yet</p>
                     : recentSubmissions.map(s => (
-                      <div key={s.id} className="flex items-center gap-3 px-5 py-3.5 hover:bg-slate-50 dark:hover:bg-slate-800/30 transition-colors">
+                      <div key={s.id} className="flex items-center gap-3 px-5 py-3.5 hover:bg-[#F7F4EC] transition-colors">
                         <Avatar name={s.studentName ?? `Student ${s.studentId}`} size="sm" />
                         <div className="flex-1 min-w-0">
-                          <p className="text-sm font-medium text-slate-800 dark:text-slate-200">
+                          <p className="text-sm font-medium text-[#40352B]">
                             {s.studentName ?? `Student #${s.studentId}`}
                           </p>
-                          <p className="text-xs text-slate-500 truncate">Assignment #{s.assignmentId}</p>
+                          <p className="text-xs text-[#817568] truncate">Assignment #{s.assignmentId}</p>
                         </div>
                         {s.marks !== null && s.marks !== undefined
-                          ? <span className="text-sm font-semibold text-emerald-500">{s.marks}/100</span>
+                          ? <span className="text-sm font-semibold font-mono text-sage-700">{s.marks}/100</span>
                           : <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${statusColor[s.status]}`}>{s.status}</span>
                         }
-                        <span className="text-xs text-slate-400 whitespace-nowrap">{formatDateTime(s.submitAt)}</span>
+                        <span className="text-xs text-[#817568] whitespace-nowrap">{formatDateTime(s.submitAt)}</span>
                       </div>
                     ))
                   }
@@ -83,27 +83,27 @@ export default function TeacherDashboard() {
           <Card>
             <CardHeader>
               <div className="flex items-center justify-between">
-                <h3 className="font-semibold text-slate-900 dark:text-slate-100">Active Assignments</h3>
-                <Link to="/teacher/assignments" className="text-xs text-lab-500 hover:text-lab-600 font-medium">Manage →</Link>
+                <h3 className="font-serif text-base font-semibold text-[#40352B]">Active Assignments</h3>
+                <Link to="/teacher/assignments" className="text-xs text-[#A87950] hover:underline font-semibold">Manage →</Link>
               </div>
             </CardHeader>
             <CardBody className="space-y-4">
               {assnLoading
                 ? Array(3).fill(0).map((_, i) => <Skeleton key={i} className="h-20 rounded-xl" />)
                 : activeAssignments.length === 0
-                  ? <p className="text-sm text-slate-400 text-center py-4">No published assignments</p>
+                  ? <p className="text-sm text-[#817568] text-center py-4">No published assignments</p>
                   : activeAssignments.map(a => (
-                    <div key={a.id} className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800">
+                    <div key={a.id} className="p-3.5 rounded-xl bg-[#F7F4EC] border border-[#E5DCCB]">
                       <div className="flex items-start justify-between gap-2 mb-1">
-                        <p className="text-sm font-medium text-slate-800 dark:text-slate-200">{a.title}</p>
-                        <span className="text-xs text-slate-400 whitespace-nowrap font-mono">
+                        <p className="text-sm font-medium text-[#40352B]">{a.title}</p>
+                        <span className="text-xs text-[#817568] whitespace-nowrap font-mono">
                           {a.sectionIds?.length ?? 0} section{a.sectionIds?.length !== 1 ? 's' : ''}
                         </span>
                       </div>
-                      <p className="text-xs text-slate-500 mb-2">{getLanguageName(a.languageId)}</p>
+                      <p className="text-xs text-[#817568] mb-2">{getLanguageName(a.languageId)}</p>
                       <div className="flex items-center gap-1">
-                        <Clock className="h-3 w-3 text-slate-400" />
-                        <span className="text-xs text-slate-400">Due {formatDate(a.dueDate)}</span>
+                        <Clock className="h-3 w-3 text-[#817568]" />
+                        <span className="text-xs text-[#817568]">Due {formatDate(a.dueDate)}</span>
                       </div>
                     </div>
                   ))

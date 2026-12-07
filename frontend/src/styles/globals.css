@@ -6,26 +6,23 @@
   :root {
     --sidebar-width: 260px;
     --topbar-height: 64px;
-    --color-bg: #f8fafc;
-    --color-surface: #ffffff;
-    --color-border: #e2e8f0;
-    --color-text-primary: #0f172a;
-    --color-text-secondary: #64748b;
-    --color-accent: #0e76fd;
-  }
-
-  .dark {
-    --color-bg: #0a0f1e;
-    --color-surface: #0d1424;
-    --color-border: #1e2a3a;
-    --color-text-primary: #f1f5f9;
-    --color-text-secondary: #94a3b8;
-    --color-accent: #3a96ff;
+    --color-bg: #F7F4EC;
+    --color-sidebar: #EEE8DA;
+    --color-surface: #FFFEFA;
+    --color-surface-secondary: #F1EBDD;
+    --color-border: #E5DCCB;
+    --color-text-primary: #40352B;
+    --color-text-secondary: #817568;
+    --color-accent: #A87950;
+    --color-accent-sage: #87947A;
+    color-scheme: light;
   }
 
   html {
     @apply antialiased;
     scroll-behavior: smooth;
+    background-color: #F7F4EC;
+    color: #40352B;
   }
 
   body {
@@ -46,16 +43,17 @@
     background: transparent;
   }
   ::-webkit-scrollbar-thumb {
-    @apply bg-slate-300 dark:bg-slate-700 rounded-full;
+    background-color: #D4C8B4;
+    border-radius: 9999px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    @apply bg-slate-400 dark:bg-slate-600;
+    background-color: #B8A890;
   }
 }
 
 @layer components {
   .page-container {
-    @apply flex-1 overflow-auto bg-slate-50 dark:bg-slate-950 min-h-0;
+    @apply flex-1 overflow-auto bg-[#F7F4EC] min-h-0;
   }
 
   .page-content {
@@ -63,21 +61,21 @@
   }
 
   .card {
-    @apply bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-card;
+    @apply bg-[#FFFEFA] rounded-xl border border-[#E5DCCB] shadow-card;
   }
 
   .card-hover {
-    @apply bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-card transition-all duration-200 hover:shadow-card-hover hover:-translate-y-0.5;
+    @apply bg-[#FFFEFA] rounded-xl border border-[#E5DCCB] shadow-card transition-all duration-200 hover:shadow-card-hover hover:-translate-y-0.5;
   }
 
   .sidebar-item {
     @apply flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-150 cursor-pointer;
-    @apply text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-slate-100;
+    @apply text-[#817568] hover:bg-[#E5DEC9]/60 hover:text-[#40352B];
   }
 
   .sidebar-item.active {
-    @apply text-lab-600 dark:text-lab-400;
-    background-color: rgba(14, 118, 253, 0.1);
+    @apply text-[#40352B] bg-[#FFFEFA] border border-[#E5DCCB];
+    box-shadow: 0 1px 2px rgba(64, 53, 43, 0.05);
   }
 
   .badge {
@@ -89,19 +87,19 @@
   }
 
   .code-chip {
-    @apply font-mono text-xs bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 px-2 py-0.5 rounded-md;
+    @apply font-mono text-xs bg-[#F1EBDD] border border-[#E5DCCB] text-[#40352B] px-2 py-0.5 rounded-md;
   }
 
   .section-heading {
-    @apply text-xs font-semibold uppercase tracking-widest text-slate-400 dark:text-slate-500 px-3 mb-1;
+    @apply text-xs font-semibold uppercase tracking-widest text-[#817568] px-3 mb-1;
   }
 
   .form-input {
-    @apply w-full px-3.5 py-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-sm placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-lab-500/30 focus:border-lab-500 dark:focus:border-lab-400 transition-colors;
+    @apply w-full px-3.5 py-2.5 rounded-lg border border-[#E5DCCB] bg-[#FFFEFA] text-[#40352B] text-sm placeholder-[#817568]/70 focus:outline-none focus:ring-2 focus:ring-[#A87950]/20 focus:border-[#A87950] transition-colors;
   }
 
   .form-label {
-    @apply block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5;
+    @apply block text-sm font-medium text-[#40352B] mb-1.5;
   }
 
   .console-output {

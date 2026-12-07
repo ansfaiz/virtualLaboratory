@@ -83,11 +83,11 @@ export default function SubmissionsPage() {
         <div className="flex items-center gap-2.5">
           <Avatar name={row.studentName ?? `Student ${val}`} size="sm" />
           <div>
-            <p className="font-medium text-slate-800 dark:text-slate-200">
+            <p className="font-medium text-[#40352B]">
               {row.studentName ?? `Student #${val}`}
             </p>
             {row.studentEmail && (
-              <p className="text-xs text-slate-400 font-mono">{row.studentEmail}</p>
+              <p className="text-xs text-[#817568] font-mono">{row.studentEmail}</p>
             )}
           </div>
         </div>
@@ -96,16 +96,16 @@ export default function SubmissionsPage() {
     { key: 'assignmentId', label: 'Assignment', sortable: true,
       render: (val) => {
         const title = assignmentTitle(val)
-        return <span className="text-sm text-slate-700 dark:text-slate-300">{title}</span>
+        return <span className="text-sm text-[#40352B]">{title}</span>
       }
     },
     { key: 'submitAt', label: 'Submitted', sortable: true,
-      render: val => <span className="text-xs text-slate-500">{formatDateTime(val)}</span>
+      render: val => <span className="text-xs text-[#817568]">{formatDateTime(val)}</span>
     },
     { key: 'executionMs', label: 'Time',
       render: val => val != null
         ? <span className="code-chip">{val}ms</span>
-        : <span className="text-slate-400">—</span>
+        : <span className="text-[#817568]">—</span>
     },
     { key: 'status', label: 'Status',
       render: val => (
@@ -117,8 +117,8 @@ export default function SubmissionsPage() {
     },
     { key: 'marks', label: 'Score',
       render: val => val != null
-        ? <span className={`font-mono font-semibold text-sm ${val >= 80 ? 'text-emerald-500' : val >= 60 ? 'text-amber-500' : 'text-rose-500'}`}>{val}</span>
-        : <span className="text-slate-400 text-sm">—</span>
+        ? <span className={`font-mono font-semibold text-sm ${val >= 80 ? 'text-sage-700' : val >= 60 ? 'text-amber-600' : 'text-rose-600'}`}>{val}</span>
+        : <span className="text-[#817568] text-sm">—</span>
     },
     { key: 'actions', label: '',
       render: (_, row) => (
@@ -136,16 +136,16 @@ export default function SubmissionsPage() {
           <SearchInput value={search} onChange={setSearch} placeholder="Search by student name or assignment..." className="flex-1 min-w-48" />
           {/* Filter by assignment */}
           <select value={filterAssignment} onChange={e => { setFilterAssignment(e.target.value); setPage(0) }}
-            className="px-3 py-1.5 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-lab-500/20">
+            className="px-3 py-1.5 text-sm rounded-lg border border-[#E5DCCB] bg-[#FFFEFA] text-[#40352B] focus:outline-none focus:ring-2 focus:ring-[#A87950]/20">
             <option value="">All Assignments</option>
             {assignments.map(a => <option key={a.id} value={a.id}>{a.title}</option>)}
           </select>
-          <div className="flex gap-2">
+          <div className="flex gap-1.5 flex-wrap">
             {['ALL', 'SUBMITTED', 'GRADED'].map(s => (
               <button key={s} onClick={() => { setFilterStatus(s); setPage(0) }}
                 className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
-                  filterStatus === s ? 'bg-lab-500 text-white'
-                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700'
+                  filterStatus === s ? 'bg-[#A87950] text-[#FFFEFA]'
+                  : 'bg-[#F1EBDD] border border-[#E5DCCB] text-[#40352B] hover:bg-[#E5DCCB]/70'
                 }`}>{s}</button>
             ))}
           </div>
@@ -165,26 +165,26 @@ export default function SubmissionsPage() {
       >
         {gradeModal.submission && (
           <div className="space-y-4">
-            <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800">
+            <div className="p-4 rounded-xl bg-[#F1EBDD]/70 border border-[#E5DCCB]">
               <div className="flex items-center gap-3 mb-3">
                 <Avatar name={gradeModal.submission.studentName ?? `Student ${gradeModal.submission.studentId}`} size="md" />
                 <div>
-                  <p className="text-sm font-medium text-slate-800 dark:text-slate-200">
+                  <p className="text-sm font-medium text-[#40352B]">
                     {gradeModal.submission.studentName ?? `Student #${gradeModal.submission.studentId}`}
                   </p>
-                  <p className="text-xs text-slate-500 mt-0.5">
+                  <p className="text-xs text-[#817568] mt-0.5">
                     {assignmentTitle(gradeModal.submission.assignmentId)}
                     {gradeModal.submission.executionMs != null && ` · ${gradeModal.submission.executionMs}ms`}
                   </p>
                 </div>
               </div>
               {gradeModal.submission.stdout && (
-                <pre className="mt-2 text-xs font-mono text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/20 rounded p-2 max-h-20 overflow-auto">
+                <pre className="mt-2 text-xs font-mono text-sage-700 bg-sage-50 border border-sage-200 rounded p-2 max-h-20 overflow-auto">
                   {gradeModal.submission.stdout}
                 </pre>
               )}
               {gradeModal.submission.stderr && (
-                <pre className="mt-2 text-xs font-mono text-rose-500 bg-rose-50 dark:bg-rose-900/20 rounded p-2 max-h-20 overflow-auto">
+                <pre className="mt-2 text-xs font-mono text-rose-700 bg-rose-50 border border-rose-200 rounded p-2 max-h-20 overflow-auto">
                   {gradeModal.submission.stderr}
                 </pre>
               )}

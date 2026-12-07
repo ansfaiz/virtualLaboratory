@@ -36,8 +36,8 @@ export default function StudentAssignmentsPage() {
           {['ALL', 'PENDING', 'SUBMITTED', 'GRADED'].map(s => (
             <button key={s} onClick={() => setFilterStatus(s)}
               className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap ${
-                filterStatus === s ? 'bg-lab-500 text-white'
-                : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800'
+                filterStatus === s ? 'bg-[#A87950] text-[#FFFEFA]'
+                : 'bg-[#FFFEFA] border border-[#E5DCCB] text-[#40352B] hover:bg-[#F1EBDD]'
               }`}>{s}</button>
           ))}
         </div>
@@ -51,27 +51,27 @@ export default function StudentAssignmentsPage() {
         <div className="space-y-3">
           {filtered.map(a => (
             <Card key={a.id} className="hover:shadow-card-hover hover:-translate-y-0.5 transition-all duration-150">
-              <div className="flex items-center gap-4 p-5">
-                <div className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${
-                  a.submissionStatus === 'GRADED'    ? 'bg-emerald-50 dark:bg-emerald-900/20' :
-                  a.submissionStatus === 'SUBMITTED' ? 'bg-lab-50 dark:bg-lab-900/20' :
-                  'bg-slate-100 dark:bg-slate-800'
+              <div className="flex flex-wrap sm:flex-nowrap items-center gap-4 p-5">
+                <div className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 border ${
+                  a.submissionStatus === 'GRADED'    ? 'bg-sage-50 border-sage-200' :
+                  a.submissionStatus === 'SUBMITTED' ? 'bg-walnut-50 border-walnut-200' :
+                  'bg-[#F1EBDD] border-[#E5DCCB]'
                 }`}>
-                  {a.submissionStatus === 'GRADED'    ? <CheckCircle2 className="h-5 w-5 text-emerald-500" /> :
-                   a.submissionStatus === 'SUBMITTED' ? <Clock className="h-5 w-5 text-lab-500" /> :
-                   <BookMarked className="h-5 w-5 text-slate-400" />}
+                  {a.submissionStatus === 'GRADED'    ? <CheckCircle2 className="h-5 w-5 text-sage-600" /> :
+                   a.submissionStatus === 'SUBMITTED' ? <Clock className="h-5 w-5 text-[#A87950]" /> :
+                   <BookMarked className="h-5 w-5 text-[#817568]" />}
                 </div>
 
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">{a.title}</h3>
+                    <h3 className="text-sm font-semibold text-[#40352B]">{a.title}</h3>
                   </div>
-                  <p className="text-xs text-slate-500 mt-0.5 line-clamp-1">{a.description?.split('\n')[0]}</p>
+                  <p className="text-xs text-[#817568] mt-0.5 line-clamp-1">{a.description?.split('\n')[0]}</p>
                   <div className="flex items-center gap-3 mt-1.5 flex-wrap">
                     {/* Language name resolved from service */}
                     <span className="code-chip">{getLanguageName(a.languageId)}</span>
-                    <span className="text-xs text-slate-400">Max {a.maxScore} pts</span>
-                    <span className="text-xs text-slate-400">Due {formatDate(a.dueDate)}</span>
+                    <span className="text-xs text-[#817568]">Max {a.maxScore} pts</span>
+                    <span className="text-xs text-[#817568]">Due {formatDate(a.dueDate)}</span>
                   </div>
                 </div>
 

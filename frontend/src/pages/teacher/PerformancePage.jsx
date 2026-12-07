@@ -9,9 +9,9 @@ import Skeleton from '../../components/ui/Skeleton'
 const CustomTooltip = ({ active, payload, label }) => {
   if (!active || !payload?.length) return null
   return (
-    <div className="bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 shadow-xl text-xs">
-      <p className="text-slate-400">{label}</p>
-      <p className="text-white font-semibold">{payload[0].value}{payload[0].name === 'avg' ? '%' : ''}</p>
+    <div className="bg-[#FFFEFA] border border-[#E5DCCB] rounded-lg px-3 py-2 shadow-card text-xs">
+      <p className="text-[#817568]">{label}</p>
+      <p className="text-[#40352B] font-semibold">{payload[0].value}{payload[0].name === 'avg' ? '%' : ''}</p>
     </div>
   )
 }
@@ -62,10 +62,10 @@ export default function PerformancePage() {
         {['Assignments', 'Submissions', 'Pending Grade', 'Avg Score'].map((label, i) => {
           const vals = [teacherStats?.assignmentCount, teacherStats?.submissionCount, teacherStats?.pendingGrade, teacherStats?.avgScore ? `${Math.round(teacherStats.avgScore)}%` : '—']
           return (
-            <div key={label} className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-              <p className="text-xs text-slate-500 mb-1">{label}</p>
+            <div key={label} className="p-4 rounded-xl bg-[#FFFEFA] border border-[#E5DCCB] shadow-card">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#817568] mb-1">{label}</p>
               {statsLoading ? <Skeleton className="h-7 w-16 rounded" /> :
-                <p className="text-2xl font-bold font-mono text-slate-900 dark:text-slate-100">{vals[i] ?? '—'}</p>
+                <p className="text-2xl font-bold font-mono text-[#40352B]">{vals[i] ?? '—'}</p>
               }
             </div>
           )
@@ -76,23 +76,23 @@ export default function PerformancePage() {
         {/* Score Histogram */}
         <Card>
           <CardHeader>
-            <h3 className="font-semibold text-slate-900 dark:text-slate-100">Score Distribution</h3>
-            <p className="text-xs text-slate-500 mt-0.5">{selectedSection ? 'Selected section' : 'All sections'}</p>
+            <h3 className="font-serif text-base font-semibold text-[#40352B]">Score Distribution</h3>
+            <p className="text-xs text-[#817568] mt-0.5">{selectedSection ? 'Selected section' : 'All sections'}</p>
           </CardHeader>
           <CardBody>
             {sectionLoading ? <Skeleton className="h-48 rounded-xl" /> :
               histogramData.length === 0 ? (
-                <div className="h-48 flex items-center justify-center text-sm text-slate-400">
+                <div className="h-48 flex items-center justify-center text-sm text-[#817568]">
                   {selectedSection ? 'No histogram data yet' : 'Select a section to see distribution'}
                 </div>
               ) : (
                 <ResponsiveContainer width="100%" height={220}>
                   <BarChart data={histogramData}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(100,116,139,0.2)" />
-                    <XAxis dataKey="bucket" tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} />
-                    <YAxis tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} />
+                    <CartesianGrid strokeDasharray="3 3" stroke="#E5DCCB" />
+                    <XAxis dataKey="bucket" tick={{ fontSize: 11, fill: '#817568' }} axisLine={false} tickLine={false} />
+                    <YAxis tick={{ fontSize: 11, fill: '#817568' }} axisLine={false} tickLine={false} />
                     <Tooltip content={<CustomTooltip />} />
-                    <Bar dataKey="count" name="submissions" fill="#0e76fd" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="count" name="submissions" fill="#A87950" radius={[4, 4, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               )
@@ -103,23 +103,23 @@ export default function PerformancePage() {
         {/* Language Usage */}
         <Card>
           <CardHeader>
-            <h3 className="font-semibold text-slate-900 dark:text-slate-100">Language Usage</h3>
+            <h3 className="font-serif text-base font-semibold text-[#40352B]">Language Usage</h3>
           </CardHeader>
           <CardBody>
             {sectionLoading ? <Skeleton className="h-48 rounded-xl" /> :
               languageData.length === 0 ? (
-                <div className="h-48 flex items-center justify-center text-sm text-slate-400">
+                <div className="h-48 flex items-center justify-center text-sm text-[#817568]">
                   {selectedSection ? 'No data yet' : 'Select a section to see language breakdown'}
                 </div>
               ) : (
                 <ResponsiveContainer width="100%" height={220}>
                   <BarChart data={languageData} layout="vertical">
-                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(100,116,139,0.2)" />
-                    <XAxis type="number" tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} />
-                    <YAxis type="category" dataKey="languageId" tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} width={60}
+                    <CartesianGrid strokeDasharray="3 3" stroke="#E5DCCB" />
+                    <XAxis type="number" tick={{ fontSize: 11, fill: '#817568' }} axisLine={false} tickLine={false} />
+                    <YAxis type="category" dataKey="languageId" tick={{ fontSize: 11, fill: '#817568' }} axisLine={false} tickLine={false} width={60}
                       tickFormatter={id => `Lang #${id}`} />
                     <Tooltip content={<CustomTooltip />} />
-                    <Bar dataKey="count" name="submissions" fill="#10b981" radius={[0, 4, 4, 0]} />
+                    <Bar dataKey="count" name="submissions" fill="#87947A" radius={[0, 4, 4, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               )
@@ -131,30 +131,30 @@ export default function PerformancePage() {
       {/* Top Students */}
       <Card>
         <CardHeader>
-          <h3 className="font-semibold text-slate-900 dark:text-slate-100">Top Performing Students</h3>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <h3 className="font-serif text-base font-semibold text-[#40352B]">Top Performing Students</h3>
+          <p className="text-xs text-[#817568] mt-0.5">
             {selectedSection ? `Section analytics — ${topStudents.length} top student IDs` : 'Select a section to see top students'}
           </p>
         </CardHeader>
         {sectionLoading ? (
           <div className="p-4 space-y-3">{Array(3).fill(0).map((_, i) => <Skeleton key={i} className="h-12 rounded-lg" />)}</div>
         ) : topStudents.length === 0 ? (
-          <p className="px-5 py-8 text-sm text-center text-slate-400">
+          <p className="px-5 py-8 text-sm text-center text-[#817568]">
             {selectedSection ? 'No student data yet' : 'Select a section above'}
           </p>
         ) : (
-          <div className="divide-y divide-slate-100 dark:divide-slate-800">
+          <div className="divide-y divide-[#E5DCCB]/70">
             {/* topStudentIds: number[] — display IDs since backend gives IDs only */}
             {topStudents.map((studentId, i) => (
-              <div key={studentId} className="flex items-center gap-4 px-5 py-4 hover:bg-slate-50 dark:hover:bg-slate-800/30 transition-colors">
-                <div className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm font-mono ${i === 0 ? 'bg-amber-400 text-white' :
-                    i === 1 ? 'bg-slate-300 dark:bg-slate-600 text-white' :
-                      i === 2 ? 'bg-amber-700 text-white' :
-                        'bg-slate-100 dark:bg-slate-800 text-slate-500'
+              <div key={studentId} className="flex items-center gap-4 px-5 py-4 hover:bg-[#F7F4EC] transition-colors">
+                <div className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm font-mono ${i === 0 ? 'bg-amber-400 text-[#FFFEFA]' :
+                    i === 1 ? 'bg-[#C9BEAD] text-[#40352B]' :
+                      i === 2 ? 'bg-[#A87950] text-[#FFFEFA]' :
+                        'bg-[#F1EBDD] text-[#817568]'
                   }`}>{i + 1}</div>
                 <Avatar name={`Student ${studentId}`} size="sm" />
                 <div className="flex-1">
-                  <p className="text-sm font-medium text-slate-800 dark:text-slate-200">Student #{studentId}</p>
+                  <p className="text-sm font-medium text-[#40352B]">Student #{studentId}</p>
                 </div>
               </div>
             ))}
