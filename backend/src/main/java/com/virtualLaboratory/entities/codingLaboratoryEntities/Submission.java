@@ -23,13 +23,16 @@ public class Submission {
     @JoinColumn(name = "student_id")
     private Student student;
     @Lob
+    @Column(columnDefinition = "LONGTEXT")
     private String code;
     private LocalDateTime submitAt;
     private Integer marks;
     private String feedback;
     @Lob
+    @Column(columnDefinition = "LONGTEXT")
     private String stdout;
     @Lob
+    @Column(columnDefinition = "LONGTEXT")
     private String stderr;
     private Integer exitCode;
     private Long executionMs;

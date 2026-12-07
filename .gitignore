@@ -19,7 +19,7 @@ target/
 *.iws
 *.iml
 *.ipr
-
+/docs/reports/VLS-PHASE-1-CODE-EXECUTION-ARCHITECTURE.md
 ### NetBeans ###
 /nbproject/private/
 /nbbuild/

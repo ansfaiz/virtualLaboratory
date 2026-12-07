@@ -11,6 +11,7 @@ import com.virtualLaboratory.entities.academics.Teacher;
 import com.virtualLaboratory.entities.codingLaboratoryEntities.Assignment;
 import com.virtualLaboratory.entities.codingLaboratoryEntities.ProgrammingLanguage;
 import com.virtualLaboratory.entities.codingLaboratoryEntities.Submission;
+import com.virtualLaboratory.execution.CodeExecutionService;
 import com.virtualLaboratory.mapper.SubmissionMapper;
 import com.virtualLaboratory.repository.AssignmentRepository;
 import com.virtualLaboratory.repository.ProgrammingLanguageRepository;
@@ -35,19 +36,22 @@ public class SubmissionService {
     private final StudentRepository studentRepository;
     private final CurrentUserService currentUserService;
     private final SubmissionMapper submissionMapper;
+    private final CodeExecutionService codeExecutionService;
 
     public SubmissionService(SubmissionRepository submissionRepository,
                              AssignmentRepository assignmentRepository,
                              ProgrammingLanguageRepository programmingLanguageRepository,
                              StudentRepository studentRepository,
                              CurrentUserService currentUserService,
-                             SubmissionMapper submissionMapper) {
+                             SubmissionMapper submissionMapper,
+                             CodeExecutionService codeExecutionService) {
         this.submissionRepository = submissionRepository;
         this.assignmentRepository = assignmentRepository;
         this.programmingLanguageRepository = programmingLanguageRepository;
         this.studentRepository = studentRepository;
         this.currentUserService = currentUserService;
         this.submissionMapper = submissionMapper;
+        this.codeExecutionService = codeExecutionService;
     }
 
     /**
@@ -130,22 +134,12 @@ public class SubmissionService {
     }
 
     /**
-     * Code execution stub — returns a fixed message.
-     * Real Judge0 integration requires external infrastructure.
+     * Delegates code execution to the provider-independent {@link CodeExecutionService}.
+     * Does not persist an official Submission record.
      * Only accessible by STUDENT (enforced at controller level via @PreAuthorize).
      */
     public SubmissionRunResponse run(SubmissionRunRequest request) {
-        ProgrammingLanguage language = programmingLanguageRepository.findById(request.languageId())
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Language not found"));
-        if (!language.isActive()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Language is not active");
-        }
-        return new SubmissionRunResponse(
-            "Code received successfully!\n\nCode execution is temporarily unavailable.",
-            "",
-            -1,
-            0L
-        );
+        return codeExecutionService.execute(request);
     }
 
     /**
