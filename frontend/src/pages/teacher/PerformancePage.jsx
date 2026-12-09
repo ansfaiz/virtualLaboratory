@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
 import { Card, CardHeader, CardBody, Avatar } from '../../components/ui/index.jsx'
 import { Select } from '../../components/forms'
+import ErrorState from '../../components/ui/ErrorState'
 import { useFetch } from '../../hooks'
 import { analyticsService, sectionService } from '../../services'
 import Skeleton from '../../components/ui/Skeleton'
@@ -27,13 +28,13 @@ export default function PerformancePage() {
 
   // GET /analytics/teacher?sectionId=
   // Response: { assignmentCount, submissionCount, pendingGrade, avgScore, scoreDistribution[] }
-  const { data: teacherStats, loading: statsLoading } = useFetch(
+  const { data: teacherStats, loading: statsLoading, error: statsError, errorStatus: statsErrorStatus, refetch: refetchStats } = useFetch(
     () => analyticsService.teacherStats(selectedSection ? { sectionId: selectedSection } : {}).then(r => r.data),
     [selectedSection]
   )
 
   // GET /analytics/sections/:sectionId → { sectionId, completionRate, topStudentIds[], scoreHistogram[], languageUsage[] }
-  const { data: sectionStats, loading: sectionLoading } = useFetch(
+  const { data: sectionStats, loading: sectionLoading, error: sectionError, errorStatus: sectionErrorStatus, refetch: refetchSection } = useFetch(
     () => selectedSection
       ? analyticsService.sectionPerformance(selectedSection).then(r => r.data)
       : Promise.resolve(null),
@@ -58,19 +59,27 @@ export default function PerformancePage() {
       </div>
 
       {/* Teacher Stats Summary */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        {['Assignments', 'Submissions', 'Pending Grade', 'Avg Score'].map((label, i) => {
-          const vals = [teacherStats?.assignmentCount, teacherStats?.submissionCount, teacherStats?.pendingGrade, teacherStats?.avgScore ? `${Math.round(teacherStats.avgScore)}%` : '—']
-          return (
-            <div key={label} className="p-4 rounded-xl bg-[#FFFEFA] border border-[#E5DCCB] shadow-card">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#817568] mb-1">{label}</p>
-              {statsLoading ? <Skeleton className="h-7 w-16 rounded" /> :
-                <p className="text-2xl font-bold font-mono text-[#40352B]">{vals[i] ?? '—'}</p>
-              }
-            </div>
-          )
-        })}
-      </div>
+      {statsError ? (
+        <ErrorState status={statsErrorStatus} message={statsError} onRetry={refetchStats} />
+      ) : (
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          {['Assignments', 'Submissions', 'Pending Grade', 'Avg Score'].map((label, i) => {
+            const vals = [teacherStats?.assignmentCount, teacherStats?.submissionCount, teacherStats?.pendingGrade, teacherStats?.avgScore != null ? `${Math.round(teacherStats.avgScore)}%` : '—']
+            return (
+              <div key={label} className="p-4 rounded-xl bg-[#FFFEFA] border border-[#E5DCCB] shadow-card">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#817568] mb-1">{label}</p>
+                {statsLoading ? <Skeleton className="h-7 w-16 rounded" /> :
+                  <p className="text-2xl font-bold font-mono text-[#40352B]">{vals[i] ?? '—'}</p>
+                }
+              </div>
+            )
+          })}
+        </div>
+      )}
+
+      {selectedSection && sectionError && (
+        <ErrorState status={sectionErrorStatus} message={sectionError} onRetry={refetchSection} />
+      )}
 
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
         {/* Score Histogram */}

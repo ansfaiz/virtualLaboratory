@@ -1,11 +1,14 @@
-import { forwardRef } from 'react'
+import { forwardRef, useId } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { cn } from '../../utils'
 
-export const Input = forwardRef(function Input({ label, error, hint, icon: Icon, className, wrapperClassName, ...props }, ref) {
+export const Input = forwardRef(function Input({ label, error, hint, icon: Icon, className, wrapperClassName, id, ...props }, ref) {
+  const generatedId = useId()
+  const inputId = id || generatedId
+
   return (
     <div className={cn('space-y-1.5', wrapperClassName)}>
-      {label && <label className="block text-sm font-medium text-[#40352B]">{label}</label>}
+      {label && <label htmlFor={inputId} className="block text-sm font-medium text-[#40352B]">{label}</label>}
       <div className="relative">
         {Icon && (
           <div className="absolute left-3 top-1/2 -translate-y-1/2 text-[#817568]">
@@ -14,6 +17,7 @@ export const Input = forwardRef(function Input({ label, error, hint, icon: Icon,
         )}
         <input
           ref={ref}
+          id={inputId}
           className={cn(
             'w-full px-3.5 py-2.5 rounded-lg border text-sm transition-colors focus:outline-none focus:ring-2',
             'bg-[#FFFEFA] text-[#40352B] placeholder-[#817568]/70',
@@ -32,12 +36,16 @@ export const Input = forwardRef(function Input({ label, error, hint, icon: Icon,
   )
 })
 
-export const Textarea = forwardRef(function Textarea({ label, error, hint, className, wrapperClassName, ...props }, ref) {
+export const Textarea = forwardRef(function Textarea({ label, error, hint, className, wrapperClassName, id, ...props }, ref) {
+  const generatedId = useId()
+  const textareaId = id || generatedId
+
   return (
     <div className={cn('space-y-1.5', wrapperClassName)}>
-      {label && <label className="block text-sm font-medium text-[#40352B]">{label}</label>}
+      {label && <label htmlFor={textareaId} className="block text-sm font-medium text-[#40352B]">{label}</label>}
       <textarea
         ref={ref}
+        id={textareaId}
         rows={4}
         className={cn(
           'w-full px-3.5 py-2.5 rounded-lg border text-sm transition-colors focus:outline-none focus:ring-2 resize-y',
@@ -55,12 +63,16 @@ export const Textarea = forwardRef(function Textarea({ label, error, hint, class
   )
 })
 
-export function Select({ label, error, hint, children, className, wrapperClassName, ...props }) {
+export function Select({ label, error, hint, children, className, wrapperClassName, id, ...props }) {
+  const generatedId = useId()
+  const selectId = id || generatedId
+
   return (
     <div className={cn('space-y-1.5', wrapperClassName)}>
-      {label && <label className="block text-sm font-medium text-[#40352B]">{label}</label>}
+      {label && <label htmlFor={selectId} className="block text-sm font-medium text-[#40352B]">{label}</label>}
       <div className="relative">
         <select
+          id={selectId}
           className={cn(
             'w-full px-3.5 pr-9 py-2.5 rounded-lg border text-sm transition-colors focus:outline-none focus:ring-2 appearance-none cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed',
             'bg-[#FFFEFA] text-[#40352B]',

@@ -10,6 +10,8 @@ import com.virtualLaboratory.entities.academics.Student;
 import com.virtualLaboratory.entities.academics.Teacher;
 import com.virtualLaboratory.entities.codingLaboratoryEntities.Assignment;
 import com.virtualLaboratory.entities.User;
+import com.virtualLaboratory.exception.BadRequestException;
+import com.virtualLaboratory.exception.ResourceNotFoundException;
 import com.virtualLaboratory.mapper.SectionMapper;
 import com.virtualLaboratory.mapper.UserMapper;
 import com.virtualLaboratory.repository.AssignmentRepository;
@@ -56,6 +58,7 @@ public class SectionService {
         this.sectionMapper = sectionMapper;
     }
 
+    @Transactional(readOnly = true)
     public Page<SectionDTO> getAll(Long batchId, Long teacherId, Pageable pageable) {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         boolean isAdmin = hasRole(auth, "ROLE_ADMIN");
@@ -95,6 +98,7 @@ public class SectionService {
         return sectionsPage.map(section -> toSummaryDto(section, countsBySectionId.getOrDefault(section.getId(), 0)));
     }
 
+    @Transactional(readOnly = true)
     public SectionDTO getById(Long id) {
         Section section = sectionRepository.findById(id)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Section not found"));
@@ -105,9 +109,9 @@ public class SectionService {
     @Transactional
     public SectionDTO create(SectionCreateRequest request) {
         Batch batch = batchRepository.findById(request.batchId())
-            .orElseThrow(() -> new IllegalArgumentException("Batch not found"));
+            .orElseThrow(() -> new ResourceNotFoundException("Batch not found"));
         Teacher teacher = teacherRepository.findById(request.teacherId())
-            .orElseThrow(() -> new IllegalArgumentException("Teacher not found"));
+            .orElseThrow(() -> new ResourceNotFoundException("Teacher not found"));
 
         Section section = new Section();
         section.setName(request.name());
@@ -119,13 +123,13 @@ public class SectionService {
     @Transactional
     public SectionDTO update(Long id, SectionUpdateRequest request) {
         Section section = sectionRepository.findById(id)
-            .orElseThrow(() -> new IllegalArgumentException("Section not found"));
+            .orElseThrow(() -> new ResourceNotFoundException("Section not found"));
         if (request.name() != null) {
             section.setName(request.name());
         }
         if (request.teacherId() != null) {
             Teacher teacher = teacherRepository.findById(request.teacherId())
-                .orElseThrow(() -> new IllegalArgumentException("Teacher not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Teacher not found"));
             section.setTeacher(teacher);
         }
         return toDto(sectionRepository.save(section));
@@ -134,7 +138,7 @@ public class SectionService {
     @Transactional
     public void delete(Long id) {
         Section section = sectionRepository.findById(id)
-            .orElseThrow(() -> new IllegalArgumentException("Section not found"));
+            .orElseThrow(() -> new ResourceNotFoundException("Section not found"));
         // Remove section from all assignments' section lists (owns the join table)
         List<Assignment> affectedAssignments = assignmentRepository.findBySectionsId(id);
         for (Assignment assignment : affectedAssignments) {
@@ -150,6 +154,7 @@ public class SectionService {
         sectionRepository.delete(section);
     }
 
+    @Transactional(readOnly = true)
     public List<UserDTO> getStudents(Long id) {
         Section section = sectionRepository.findById(id)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Section not found"));
@@ -191,12 +196,12 @@ public class SectionService {
     @Transactional
     public void enrollStudent(Long sectionId, Long studentId) {
         Section section = sectionRepository.findById(sectionId)
-            .orElseThrow(() -> new IllegalArgumentException("Section not found"));
+            .orElseThrow(() -> new ResourceNotFoundException("Section not found"));
         Student student = studentRepository.findById(studentId)
-            .orElseThrow(() -> new IllegalArgumentException("Student not found"));
+            .orElseThrow(() -> new ResourceNotFoundException("Student not found"));
         if (student.getBatch() != null && section.getBatch() != null
             && !student.getBatch().getId().equals(section.getBatch().getId())) {
-            throw new IllegalArgumentException("Student batch does not match section batch");
+            throw new BadRequestException("Student batch does not match section batch");
         }
         if (student.getSection() != null && student.getSection().getId().equals(sectionId)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Student already enrolled");
@@ -208,7 +213,7 @@ public class SectionService {
     @Transactional
     public void unenrollStudent(Long sectionId, Long studentId) {
         Student student = studentRepository.findById(studentId)
-            .orElseThrow(() -> new IllegalArgumentException("Student not found"));
+            .orElseThrow(() -> new ResourceNotFoundException("Student not found"));
         if (student.getSection() != null && student.getSection().getId().equals(sectionId)) {
             student.setSection(null);
             studentRepository.save(student);

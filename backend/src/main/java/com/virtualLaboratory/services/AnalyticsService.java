@@ -13,6 +13,7 @@ import com.virtualLaboratory.entities.codingLaboratoryEntities.Submission;
 import com.virtualLaboratory.repository.*;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.ArrayList;
@@ -53,6 +54,7 @@ public class AnalyticsService {
         this.currentUserService = currentUserService;
     }
 
+    @Transactional(readOnly = true)
     public AdminAnalyticsDTO getAdminAnalytics() {
         return new AdminAnalyticsDTO(
             userRepository.count(),
@@ -65,6 +67,7 @@ public class AnalyticsService {
         );
     }
 
+    @Transactional(readOnly = true)
     public TeacherAnalyticsDTO getTeacherAnalytics(Long sectionId) {
         Teacher teacher = currentUserService.getCurrentTeacher();
         if (sectionId != null) {
@@ -102,6 +105,7 @@ public class AnalyticsService {
         );
     }
 
+    @Transactional(readOnly = true)
     public StudentAnalyticsDTO getStudentAnalytics() {
         Student student = currentUserService.getCurrentStudent();
         List<Assignment> allAssignments = assignmentRepository.findBySectionsId(
@@ -128,6 +132,7 @@ public class AnalyticsService {
      * ADMIN: may access any section analytics.
      * TEACHER: may only access analytics for sections they own (fixes F11).
      */
+    @Transactional(readOnly = true)
     public SectionAnalyticsDTO getSectionAnalytics(Long sectionId) {
         Section section = sectionRepository.findById(sectionId)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Section not found"));

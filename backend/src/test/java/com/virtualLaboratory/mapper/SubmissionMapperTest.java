@@ -10,7 +10,7 @@ import com.virtualLaboratory.entities.codingLaboratoryEntities.Assignment;
 import com.virtualLaboratory.entities.codingLaboratoryEntities.Submission;
 import org.junit.jupiter.api.Test;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -27,6 +27,8 @@ class SubmissionMapperTest {
 
         assertEquals(7L, dto.studentId());
         assertEquals("Ayesha Khan", dto.studentName());
+        assertEquals("ayesha@test.com", dto.studentEmail());
+        assertEquals(100, dto.assignmentMaxScore());
         assertEquals(3L, dto.assignmentId());
         assertEquals("SUBMITTED", dto.status());
     }
@@ -65,6 +67,8 @@ class SubmissionMapperTest {
         assertEquals(3L, json.get("assignmentId").asLong());
         assertEquals(7L, json.get("studentId").asLong());
         assertEquals("Ayesha Khan", json.get("studentName").asText());
+        assertEquals("ayesha@test.com", json.get("studentEmail").asText());
+        assertEquals(100, json.get("assignmentMaxScore").asInt());
         assertTrue(json.has("code"));
         assertTrue(json.has("submitAt"));
         assertTrue(json.has("marks"));
@@ -80,6 +84,7 @@ class SubmissionMapperTest {
         User user = new User();
         user.setId(7L);
         user.setFullName(fullName);
+        user.setEmail("ayesha@test.com");
 
         Student student = new Student();
         student.setId(7L);
@@ -87,13 +92,14 @@ class SubmissionMapperTest {
 
         Assignment assignment = new Assignment();
         assignment.setId(3L);
+        assignment.setMaxScore(100);
 
         Submission submission = new Submission();
         submission.setId(12L);
         submission.setAssignment(assignment);
         submission.setStudent(student);
         submission.setCode("print('hello')");
-        submission.setSubmitAt(LocalDateTime.of(2026, 6, 20, 13, 45));
+        submission.setSubmitAt(Instant.parse("2026-06-20T13:45:00Z"));
         submission.setMarks(95);
         submission.setFeedback("Good work");
         submission.setStatus(Submission.Status.SUBMITTED);

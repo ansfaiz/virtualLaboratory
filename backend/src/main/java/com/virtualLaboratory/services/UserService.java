@@ -13,7 +13,6 @@ import com.virtualLaboratory.entities.academics.Student;
 import com.virtualLaboratory.entities.academics.Teacher;
 import com.virtualLaboratory.entities.academicStructureEntities.Batch;
 import com.virtualLaboratory.mapper.UserMapper;
-import com.virtualLaboratory.repository.AdminRepository;
 import com.virtualLaboratory.repository.AssignmentRepository;
 import com.virtualLaboratory.repository.BatchRepository;
 import com.virtualLaboratory.repository.SectionRepository;
@@ -38,7 +37,6 @@ public class UserService {
     private final UserRepository userRepository;
     private final StudentRepository studentRepository;
     private final TeacherRepository teacherRepository;
-    private final AdminRepository adminRepository;
     private final BatchRepository batchRepository;
     private final SubmissionRepository submissionRepository;
     private final SectionRepository sectionRepository;
@@ -49,7 +47,6 @@ public class UserService {
     public UserService(UserRepository userRepository,
                        StudentRepository studentRepository,
                        TeacherRepository teacherRepository,
-                       AdminRepository adminRepository,
                        BatchRepository batchRepository,
                        SubmissionRepository submissionRepository,
                        SectionRepository sectionRepository,
@@ -59,7 +56,6 @@ public class UserService {
         this.userRepository = userRepository;
         this.studentRepository = studentRepository;
         this.teacherRepository = teacherRepository;
-        this.adminRepository = adminRepository;
         this.batchRepository = batchRepository;
         this.submissionRepository = submissionRepository;
         this.sectionRepository = sectionRepository;
@@ -380,7 +376,6 @@ public class UserService {
         }
         studentRepository.findById(id).ifPresent(studentRepository::delete);
         teacherRepository.findById(id).ifPresent(teacherRepository::delete);
-        adminRepository.findById(id).ifPresent(adminRepository::delete);
         userRepository.deleteById(id);
     }
 

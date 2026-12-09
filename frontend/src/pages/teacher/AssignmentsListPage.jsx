@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Plus, Pencil, Trash2, BookOpen } from 'lucide-react'
+import { Plus, Pencil, Trash2, BookOpen, FileCode2 } from 'lucide-react'
 import Button from '../../components/ui/Button'
 import { Card } from '../../components/ui/index.jsx'
 import DataTable from '../../components/ui/DataTable'
+import ErrorState from '../../components/ui/ErrorState'
 import { SearchInput } from '../../components/forms'
 import { useToast } from '../../components/ui/useToast'
 import { statusColor, formatDate } from '../../utils'
@@ -17,20 +18,19 @@ export default function AssignmentsListPage() {
   const toast = useToast()
   const [search, setSearch]         = useState('')
   const [filterStatus, setFilterStatus] = useState('ALL')
+  const [page, setPage]             = useState(0)
   const [deleteModal, setDeleteModal]   = useState({ open: false, item: null })
   const debouncedSearch = useDebounce(search, 400)
 
-  // GET /assignments?status=&page=0&size=50
-  // Response: Page<AssignmentDTO> { id, title, description, starterCode, languageId, sectionIds[], dueDate, maxScore, status, teacherId }
-  const params = { page: 0, size: 50, ...(filterStatus !== 'ALL' && { status: filterStatus }) }
-  const { data: page, loading, refetch } = useFetch(
+  const params = { page, size: 20, ...(filterStatus !== 'ALL' && { status: filterStatus }) }
+  const { data: assignmentsPage, loading, error, errorStatus, refetch } = useFetch(
     () => assignmentService.getAll(params).then(r => r.data),
-    [filterStatus]
+    [page, filterStatus]
   )
-  const assignments = page?.content ?? []
+  const assignments = assignmentsPage?.content ?? []
 
   const filtered = assignments.filter(a =>
-    a.title.toLowerCase().includes(debouncedSearch.toLowerCase())
+    (a.title ?? '').toLowerCase().includes(debouncedSearch.toLowerCase())
   )
 
   const { mutate: deleteAssignment, loading: deleting } = useMutation(
@@ -42,7 +42,6 @@ export default function AssignmentsListPage() {
 
   const handleDelete = async () => {
     try {
-      // DELETE /assignments/:id → 204 (fails if PUBLISHED with submissions)
       await deleteAssignment(deleteModal.item.id)
       toast('Assignment deleted', 'info')
       setDeleteModal({ open: false, item: null })
@@ -54,7 +53,6 @@ export default function AssignmentsListPage() {
 
   const handlePublish = async (id) => {
     try {
-      // PUT /assignments/:id/publish → AssignmentDTO { status: "PUBLISHED" }
       await publishAssignment(id)
       toast('Assignment published!', 'success')
       refetch()
@@ -83,23 +81,30 @@ export default function AssignmentsListPage() {
         ? val.map(s => <span key={s} className="code-chip mr-1">#{s}</span>)
         : <span className="text-[#817568] text-xs">—</span>
     },
-    { key: 'dueDate', label: 'Due', sortable: true, render: val => formatDate(val) },
+    { key: 'dueDate', label: 'Due', sortable: true, render: val => val ? formatDate(val) : '—' },
     {
       key: 'actions', label: '',
       render: (_, row) => (
         <div className="flex gap-1 justify-end items-center">
+          <Link to={`/teacher/submissions?assignmentId=${row.id}`} onClick={e => e.stopPropagation()}>
+            <Button size="xs" variant="outline" icon={FileCode2}>
+              View Submissions
+            </Button>
+          </Link>
           {row.status === 'DRAFT' && (
             <Button size="xs" variant="outline" onClick={e => { e.stopPropagation(); handlePublish(row.id) }}>
               Publish
             </Button>
           )}
-          <Link to={`/teacher/assignments/${row.id}/edit`} onClick={e => e.stopPropagation()}>
-            <button className="p-1.5 rounded-md hover:bg-[#F1EBDD] text-[#817568] hover:text-[#A87950] transition-colors">
+          <Link to={`/teacher/assignments/${row.id}/edit`} onClick={e => e.stopPropagation()} aria-label={`Edit ${row.title}`}>
+            <button type="button" aria-label={`Edit ${row.title}`} className="p-1.5 rounded-md hover:bg-[#F1EBDD] text-[#817568] hover:text-[#A87950] transition-colors">
               <Pencil className="h-3.5 w-3.5" />
             </button>
           </Link>
           {row.status === 'DRAFT' && (
             <button
+              type="button"
+              aria-label={`Delete ${row.title}`}
               onClick={e => { e.stopPropagation(); setDeleteModal({ open: true, item: row }) }}
               className="p-1.5 rounded-md hover:bg-rose-50 text-[#817568] hover:text-rose-500 transition-colors">
               <Trash2 className="h-3.5 w-3.5" />
@@ -117,7 +122,7 @@ export default function AssignmentsListPage() {
           <SearchInput value={search} onChange={setSearch} placeholder="Search assignments..." className="max-w-xs" />
           <div className="flex gap-1.5 flex-wrap">
             {['ALL', 'DRAFT', 'PUBLISHED'].map(s => (
-              <button key={s} onClick={() => setFilterStatus(s)}
+              <button key={s} type="button" onClick={() => { setFilterStatus(s); setPage(0) }}
                 className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
                   filterStatus === s ? 'bg-[#A87950] text-[#FFFEFA]'
                   : 'bg-[#F1EBDD] border border-[#E5DCCB] text-[#40352B] hover:bg-[#E5DCCB]/70'
@@ -130,14 +135,28 @@ export default function AssignmentsListPage() {
         </Link>
       </div>
 
-      <Card>
-        {loading
-          ? <div className="p-4 space-y-3">{Array(5).fill(0).map((_, i) => <Skeleton key={i} className="h-12 rounded-lg" />)}</div>
-          : <DataTable columns={columns} data={filtered} emptyIcon={BookOpen}
-              emptyTitle="No assignments yet"
-              emptyDescription="Create your first coding assignment to get started" />
-        }
-      </Card>
+      {error ? (
+        <ErrorState status={errorStatus} message={error} onRetry={refetch} />
+      ) : (
+        <Card>
+          {loading
+            ? <div className="p-4 space-y-3">{Array(5).fill(0).map((_, i) => <Skeleton key={i} className="h-12 rounded-lg" />)}</div>
+            : <DataTable
+                columns={columns}
+                data={filtered}
+                emptyIcon={BookOpen}
+                emptyTitle="No assignments yet"
+                emptyDescription="Create your first coding assignment to get started"
+                pagination={{
+                  page: assignmentsPage?.number ?? page,
+                  totalPages: assignmentsPage?.totalPages ?? 1,
+                  totalElements: assignmentsPage?.totalElements,
+                  onPageChange: setPage,
+                }}
+              />
+          }
+        </Card>
+      )}
 
       <Modal open={deleteModal.open} onClose={() => setDeleteModal({ open: false, item: null })}
         title="Delete Assignment" size="sm"

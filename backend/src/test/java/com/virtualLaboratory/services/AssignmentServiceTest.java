@@ -21,7 +21,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
@@ -116,7 +116,7 @@ class AssignmentServiceTest {
     @Test
     void updateAllowsPublishedAssignmentDueDateUpdate() {
         Assignment assignment = assignment(Assignment.Status.PUBLISHED);
-        LocalDateTime updatedDueDate = LocalDateTime.of(2026, 7, 1, 10, 30);
+        Instant updatedDueDate = Instant.parse("2026-07-01T10:30:00Z");
         AssignmentUpdateRequest request = new AssignmentUpdateRequest(null, null, null, updatedDueDate, null);
 
         when(assignmentRepository.findById(1L)).thenReturn(Optional.of(assignment));
@@ -200,7 +200,7 @@ class AssignmentServiceTest {
         assertEquals("Draft title", dto.title());
         assertEquals("Original description", dto.description());
         assertEquals("class Main {}", dto.starterCode());
-        assertEquals(LocalDateTime.of(2026, 6, 30, 9, 0), dto.dueDate());
+        assertEquals(Instant.parse("2026-06-30T09:00:00Z"), dto.dueDate());
         assertEquals(100, dto.maxScore());
         verify(submissionRepository, never()).existsByAssignmentIdAndStatusAndMarksGreaterThan(
             any(),
@@ -227,7 +227,7 @@ class AssignmentServiceTest {
         assignment.setLanguage(language);
         assignment.setSections(List.of(section));
         assignment.setTeacher(teacher);
-        assignment.setDueDate(LocalDateTime.of(2026, 6, 30, 9, 0));
+        assignment.setDueDate(Instant.parse("2026-06-30T09:00:00Z"));
         assignment.setMaxScore(100);
         assignment.setStatus(status);
         return assignment;

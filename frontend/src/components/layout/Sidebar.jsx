@@ -136,6 +136,8 @@ export default function Sidebar({ collapsed, onToggle, mobileOpen = false, onClo
                 <p className="text-xs text-[#817568] truncate">{user?.email}</p>
               </div>
               <button
+                type="button"
+                aria-label="Logout"
                 onClick={logout}
                 className="p-1.5 rounded-md hover:bg-rose-50 text-[#817568] hover:text-rose-600 transition-colors"
                 title="Logout"
@@ -145,6 +147,8 @@ export default function Sidebar({ collapsed, onToggle, mobileOpen = false, onClo
             </div>
           ) : (
             <button
+              type="button"
+              aria-label="Logout"
               onClick={logout}
               className="w-full flex justify-center p-2 rounded-lg hover:bg-rose-50 text-[#817568] hover:text-rose-600 transition-colors"
               title="Logout"

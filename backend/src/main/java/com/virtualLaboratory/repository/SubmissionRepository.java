@@ -9,6 +9,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 
 public interface SubmissionRepository extends JpaRepository<Submission, Long> {
     List<Submission> findByAssignmentId(Long assignmentId);
@@ -16,7 +17,7 @@ public interface SubmissionRepository extends JpaRepository<Submission, Long> {
     boolean existsByStudentId(Long studentId);
     List<Submission> findByAssignmentTeacherId(Long teacherId);
     List<Submission> findByAssignmentIdAndStatus(Long assignmentId, Submission.Status status);
-    Submission findByAssignmentIdAndStudentId(Long assignmentId, Long studentId);
+    Optional<Submission> findFirstByAssignmentIdAndStudentIdOrderByIdDesc(Long assignmentId, Long studentId);
     List<Submission> findAllByAssignmentIdAndStudentIdOrderByIdDesc(Long assignmentId, Long studentId);
     boolean existsByAssignmentIdAndStatusAndMarksGreaterThan(
         Long assignmentId,

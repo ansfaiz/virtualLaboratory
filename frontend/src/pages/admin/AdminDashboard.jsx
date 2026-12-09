@@ -2,11 +2,12 @@ import { useState, useEffect, useCallback, useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import {
   Users, Layers, UsersRound, BookOpen, ClipboardList,
-  Activity, ArrowRight, UserCheck, AlertCircle, UserMinus,
+  ArrowRight, UserCheck, AlertCircle, UserMinus,
 } from 'lucide-react'
-import { StatCard, Card, CardHeader, Avatar, Badge } from '../../components/ui/index.jsx'
+import { StatCard, Card, CardHeader, Avatar } from '../../components/ui/index.jsx'
 import Button from '../../components/ui/Button'
 import Modal from '../../components/ui/Modal'
+import ErrorState from '../../components/ui/ErrorState'
 import { Select } from '../../components/forms'
 import { useToast } from '../../components/ui/useToast'
 import { formatDate } from '../../utils'
@@ -14,16 +15,6 @@ import { useFetch } from '../../hooks'
 import { useAuth } from '../../context/useAuth'
 import { analyticsService, userService, batchService, sectionService } from '../../services'
 import Skeleton from '../../components/ui/Skeleton'
-
-// Static preview items preserved from original dashboard (not backed by a live activity API)
-const recentActivity = [
-  { text: 'New student enrolled in Batch 2025-A', time: '2 minutes ago', type: 'success' },
-  { text: 'Assignment "Binary Search Tree" published', time: '14 minutes ago', type: 'info' },
-  { text: 'Python runtime updated to 3.12', time: '1 hour ago', type: 'info' },
-  { text: 'Section CS301-B created by Dr. Priya Singh', time: '3 hours ago', type: 'default' },
-  { text: 'Teacher account created: Dr. Kapoor', time: '1 day ago', type: 'default' },
-  { text: 'Submission graded: Merge Sort — 82/100', time: '1 day ago', type: 'success' },
-]
 
 function getApiErrorMessage(err, fallback = 'Operation failed') {
   return err?.response?.data?.message || err?.response?.data?.error || err?.message || fallback
@@ -55,12 +46,12 @@ export default function AdminDashboard() {
   const [recentTab, setRecentTab] = useState('STUDENT')
 
   // GET /analytics/admin → { totalUsers, totalTeachers, totalStudents, totalBatches, totalSections, totalLanguages, totalSubmissions }
-  const { data: stats, loading: statsLoading, refetch: refetchStats } = useFetch(
+  const { data: stats, loading: statsLoading, error: statsError, errorStatus: statsErrorStatus, refetch: refetchStats } = useFetch(
     () => analyticsService.adminStats().then(r => r.data)
   )
 
   // GET /users?page=0&size=5&sort=id,desc&role=STUDENT|TEACHER → Page<UserDTO>
-  const { data: usersPage, loading: usersLoading, refetch: refetchUsers } = useFetch(
+  const { data: usersPage, loading: usersLoading, error: usersError, errorStatus: usersErrorStatus, refetch: refetchUsers } = useFetch(
     () => userService.getAll({ page: 0, size: 5, sort: 'id,desc', role: recentTab }).then(r => r.data),
     [recentTab]
   )
@@ -445,20 +436,23 @@ export default function AdminDashboard() {
       </div>
 
       {/* 2. Statistics Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-4">
-        {statsLoading ? Array(6).fill(0).map((_, i) => <Skeleton key={i} className="h-24 rounded-xl" />) : <>
-          <StatCard label="Total Users"   value={stats?.totalUsers       ?? 0} icon={Users}         color="blue"   />
-          <StatCard label="Teachers"      value={stats?.totalTeachers    ?? 0} icon={BookOpen}      color="amber"  />
-          <StatCard label="Students"      value={stats?.totalStudents    ?? 0} icon={Users}         color="green"  />
-          <StatCard label="Batches"       value={stats?.totalBatches     ?? 0} icon={Layers}        color="violet" />
-          <StatCard label="Sections"      value={stats?.totalSections    ?? 0} icon={UsersRound}    color="rose"   />
-          <StatCard label="Submissions"   value={stats?.totalSubmissions ?? 0} icon={ClipboardList} color="blue"   />
-        </>}
-      </div>
+      {statsError ? (
+        <ErrorState status={statsErrorStatus} message={statsError} onRetry={refetchStats} />
+      ) : (
+        <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-4">
+          {statsLoading ? Array(6).fill(0).map((_, i) => <Skeleton key={i} className="h-24 rounded-xl" />) : <>
+            <StatCard label="Total Users"   value={stats?.totalUsers       ?? 0} icon={Users}         color="blue"   />
+            <StatCard label="Teachers"      value={stats?.totalTeachers    ?? 0} icon={BookOpen}      color="amber"  />
+            <StatCard label="Students"      value={stats?.totalStudents    ?? 0} icon={Users}         color="green"  />
+            <StatCard label="Batches"       value={stats?.totalBatches     ?? 0} icon={Layers}        color="violet" />
+            <StatCard label="Sections"      value={stats?.totalSections    ?? 0} icon={UsersRound}    color="rose"   />
+            <StatCard label="Submissions"   value={stats?.totalSubmissions ?? 0} icon={ClipboardList} color="blue"   />
+          </>}
+        </div>
+      )}
 
-      {/* 3. Recent Users (with inline Student/Teacher filter & Assign actions) + Activity Feed */}
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
-        <div className="xl:col-span-2">
+      {/* 3. Recent Users (with inline Student/Teacher filter & Assign actions) */}
+      <div>
           <Card>
             <CardHeader>
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -505,7 +499,11 @@ export default function AdminDashboard() {
                 </Link>
               </div>
             </CardHeader>
-            {usersLoading
+            {usersError ? (
+              <div className="p-4">
+                <ErrorState status={usersErrorStatus} message={usersError} onRetry={refetchUsers} />
+              </div>
+            ) : usersLoading
               ? <div className="p-4 space-y-3">{Array(5).fill(0).map((_, i) => <Skeleton key={i} className="h-10 rounded-lg" />)}</div>
               : <div className="divide-y divide-[#E5DCCB]/70">
                   {recentUsers.length === 0
@@ -578,39 +576,6 @@ export default function AdminDashboard() {
                 </div>
             }
           </Card>
-        </div>
-
-        {/* Activity Feed */}
-        <Card>
-          <CardHeader>
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Activity className="h-4 w-4 text-[#A87950]" />
-                <h3 className="font-serif text-base font-semibold text-[#40352B]">
-                  Activity Feed
-                </h3>
-              </div>
-              <Badge variant="default">Sample Preview</Badge>
-            </div>
-            <p className="text-[11px] text-[#817568] mt-1">
-              Static sample entries for layout preview (not live backend events).
-            </p>
-          </CardHeader>
-          <div className="px-5 py-4 space-y-4">
-            {recentActivity.map((a, i) => (
-              <div key={i} className="flex gap-3">
-                <div className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${
-                  a.type === 'success' ? 'bg-[#87947A]' :
-                  a.type === 'info'    ? 'bg-[#A87950]' : 'bg-[#C9BEAD]'
-                }`} />
-                <div>
-                  <p className="text-sm text-[#40352B] leading-snug">{a.text}</p>
-                  <p className="text-xs text-[#817568] mt-0.5">{a.time}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </Card>
       </div>
 
       {/* ══════════════════════════════════════════════════════════════════════

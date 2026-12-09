@@ -1,6 +1,6 @@
 package com.virtualLaboratory.dto.assignment;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 
 public record AssignmentWithStatusDTO(
@@ -10,7 +10,7 @@ public record AssignmentWithStatusDTO(
     String starterCode,
     Long languageId,
     List<Long> sectionIds,
-    LocalDateTime dueDate,
+    Instant dueDate,
     Integer maxScore,
     String status,
     Long teacherId,

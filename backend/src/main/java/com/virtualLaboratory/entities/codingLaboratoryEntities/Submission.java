@@ -2,16 +2,23 @@ package com.virtualLaboratory.entities.codingLaboratoryEntities;
 
 import com.virtualLaboratory.entities.academics.Student;
 import jakarta.persistence.*;
-import lombok.AllArgsConstructor;
-import lombok.Data;
+import lombok.Getter;
 import lombok.NoArgsConstructor;
+import lombok.Setter;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 
 @Entity
-@Data
+@Getter
+@Setter
 @NoArgsConstructor
-@AllArgsConstructor
+@Table(
+    name = "submissions",
+    uniqueConstraints = @UniqueConstraint(
+        name = "uq_submission_assignment_student",
+        columnNames = {"assignment_id", "student_user_id"}
+    )
+)
 public class Submission {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -20,18 +27,15 @@ public class Submission {
     @JoinColumn(name = "assignment_id")
     private Assignment assignment;
     @ManyToOne
-    @JoinColumn(name = "student_id")
+    @JoinColumn(name = "student_user_id")
     private Student student;
-    @Lob
     @Column(columnDefinition = "LONGTEXT")
     private String code;
-    private LocalDateTime submitAt;
+    private Instant submitAt;
     private Integer marks;
     private String feedback;
-    @Lob
     @Column(columnDefinition = "LONGTEXT")
     private String stdout;
-    @Lob
     @Column(columnDefinition = "LONGTEXT")
     private String stderr;
     private Integer exitCode;

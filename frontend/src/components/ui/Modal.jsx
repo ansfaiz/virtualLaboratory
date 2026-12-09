@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useId } from 'react'
 import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
 import { cn } from '../../utils'
@@ -12,11 +12,22 @@ const sizes = {
 }
 
 export default function Modal({ open, onClose, title, children, size = 'md', footer }) {
+  const titleId = useId()
+
   useEffect(() => {
     if (open) document.body.style.overflow = 'hidden'
     else document.body.style.overflow = ''
     return () => { document.body.style.overflow = '' }
   }, [open])
+
+  useEffect(() => {
+    if (!open || !onClose) return
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [open, onClose])
 
   if (!open) return null
 
@@ -29,15 +40,22 @@ export default function Modal({ open, onClose, title, children, size = 'md', foo
       />
 
       {/* Panel */}
-      <div className={cn(
-        'relative w-full bg-[#FFFEFA] rounded-2xl shadow-card-hover border border-[#E5DCCB] animate-slide-up flex flex-col max-h-[90vh]',
-        sizes[size]
-      )}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={title ? titleId : undefined}
+        className={cn(
+          'relative w-full bg-[#FFFEFA] rounded-2xl shadow-card-hover border border-[#E5DCCB] animate-slide-up flex flex-col max-h-[90vh]',
+          sizes[size]
+        )}
+      >
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-[#E5DCCB] shrink-0">
-          <h2 className="font-serif text-lg font-semibold text-[#40352B]">{title}</h2>
+          <h2 id={titleId} className="font-serif text-lg font-semibold text-[#40352B]">{title}</h2>
           <button
+            type="button"
             onClick={onClose}
+            aria-label="Close modal"
             className="p-1.5 rounded-lg hover:bg-[#F1EBDD] text-[#817568] hover:text-[#40352B] transition-colors"
           >
             <X className="h-4 w-4" />

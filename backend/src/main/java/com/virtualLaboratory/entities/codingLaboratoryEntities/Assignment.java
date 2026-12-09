@@ -3,34 +3,33 @@ package com.virtualLaboratory.entities.codingLaboratoryEntities;
 import com.virtualLaboratory.entities.academicStructureEntities.Section;
 import com.virtualLaboratory.entities.academics.Teacher;
 import jakarta.persistence.*;
-import lombok.AllArgsConstructor;
-import lombok.Data;
+import lombok.Getter;
 import lombok.NoArgsConstructor;
+import lombok.Setter;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 
 @Entity
-@Data
+@Getter
+@Setter
 @NoArgsConstructor
-@AllArgsConstructor
+@Table(name = "assignments")
 public class Assignment {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
     private String title;
-    @Lob
     @Column(columnDefinition = "LONGTEXT")
     private String description;
-    @Lob
     @Column(columnDefinition = "LONGTEXT")
     private String starterCode;
     @ManyToOne
-    @JoinColumn(name = "teacher_id")
+    @JoinColumn(name = "teacher_user_id")
     private Teacher teacher;
     @ManyToOne
     @JoinColumn(name = "language_id")
     private ProgrammingLanguage language;
-    private LocalDateTime dueDate;
+    private Instant dueDate;
     private Integer maxScore = 100;
     @Enumerated(EnumType.STRING)
     private Status status = Status.DRAFT;

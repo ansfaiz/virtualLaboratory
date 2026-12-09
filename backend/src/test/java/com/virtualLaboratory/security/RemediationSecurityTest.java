@@ -28,8 +28,9 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 
@@ -134,7 +135,7 @@ class RemediationSecurityTest {
         assignmentB.setTeacher(teacherB);
         assignmentB.setLanguage(language);
         assignmentB.setSections(List.of(sectionB));
-        assignmentB.setDueDate(LocalDateTime.now().plusDays(5));
+        assignmentB.setDueDate(Instant.now().plus(5, ChronoUnit.DAYS));
         assignmentB.setMaxScore(100);
         assignmentB.setStatus(Assignment.Status.DRAFT);
         assignmentB = assignmentRepository.save(assignmentB);
@@ -143,7 +144,7 @@ class RemediationSecurityTest {
         submissionB.setAssignment(assignmentB);
         submissionB.setStudent(studentA);
         submissionB.setCode("public class SecretSolution {}");
-        submissionB.setSubmitAt(LocalDateTime.now());
+        submissionB.setSubmitAt(Instant.now());
         submissionB.setStatus(Submission.Status.SUBMITTED);
         submissionB = submissionRepository.save(submissionB);
 
@@ -235,7 +236,7 @@ class RemediationSecurityTest {
                 "description", "desc",
                 "languageId", language.getId(),
                 "sectionIds", List.of(unassignedSection.getId()),
-                "dueDate", LocalDateTime.now().plusDays(2).toString(),
+                "dueDate", Instant.now().plus(2, ChronoUnit.DAYS).toString(),
                 "maxScore", 100
         ));
         mockMvc.perform(post("/api/assignments")
@@ -463,7 +464,7 @@ class RemediationSecurityTest {
                 "description", "desc",
                 "languageId", language.getId(),
                 "sectionIds", List.of(sectionA.getId()),
-                "dueDate", LocalDateTime.now().plusDays(3).toString(),
+                "dueDate", Instant.now().plus(3, ChronoUnit.DAYS).toString(),
                 "maxScore", 100
         ));
         mockMvc.perform(post("/api/assignments")
@@ -574,7 +575,7 @@ class RemediationSecurityTest {
         expired.setTeacher(teacherB);
         expired.setLanguage(language);
         expired.setSections(List.of(sectionB));
-        expired.setDueDate(LocalDateTime.now().minusMinutes(5));
+        expired.setDueDate(Instant.now().minus(5, ChronoUnit.MINUTES));
         expired.setMaxScore(100);
         expired.setStatus(Assignment.Status.PUBLISHED);
         expired = assignmentRepository.save(expired);
@@ -599,7 +600,7 @@ class RemediationSecurityTest {
         published.setTeacher(teacherB);
         published.setLanguage(language);
         published.setSections(List.of(sectionB));
-        published.setDueDate(LocalDateTime.now().plusDays(2));
+        published.setDueDate(Instant.now().plus(2, ChronoUnit.DAYS));
         published.setMaxScore(50);
         published.setStatus(Assignment.Status.PUBLISHED);
         published = assignmentRepository.save(published);
@@ -666,7 +667,7 @@ class RemediationSecurityTest {
         a1.setTeacher(teacherB);
         a1.setLanguage(language);
         a1.setSections(List.of(sectionB));
-        a1.setDueDate(LocalDateTime.now().plusDays(2));
+        a1.setDueDate(Instant.now().plus(2, ChronoUnit.DAYS));
         a1.setMaxScore(50);
         a1.setStatus(Assignment.Status.PUBLISHED);
         a1 = assignmentRepository.save(a1);
@@ -675,7 +676,7 @@ class RemediationSecurityTest {
         graded.setAssignment(a1);
         graded.setStudent(studentA);
         graded.setCode("code");
-        graded.setSubmitAt(LocalDateTime.now());
+        graded.setSubmitAt(Instant.now());
         graded.setMarks(45); // 45/50 = 90%
         graded.setStatus(Submission.Status.GRADED);
         submissionRepository.save(graded);
@@ -768,7 +769,7 @@ class RemediationSecurityTest {
         String fixDraft = objectMapper.writeValueAsString(Map.of(
                 "languageId", language.getId(),
                 "sectionIds", List.of(sectionB.getId()),
-                "dueDate", LocalDateTime.now().plusDays(3).toString()
+                "dueDate", Instant.now().plus(3, ChronoUnit.DAYS).toString()
         ));
         mockMvc.perform(put("/api/assignments/" + assignmentB.getId())
                 .header("Authorization", bearer(teacherBToken))
@@ -889,10 +890,10 @@ class RemediationSecurityTest {
                 .andExpect(status().isConflict());
     }
 
-    // ─── N10: Section completion rate ignores duplicate submission rows ───────
+    // ─── N10: Section completion rate uses unique (assignment, student) pairs ─
 
     @Test
-    void sectionCompletionRate_withDuplicateLegacySubmissions_usesUniquePairsAndCapsAt100() throws Exception {
+    void sectionCompletionRate_usesUniquePairsAndCapsAt100() throws Exception {
         // Add a second student in sectionB (total 2 students in sectionB)
         User student2User = createUser("studentb2@test.com", "Student B2", User.Role.STUDENT, true);
         Student student2 = new Student();
@@ -907,40 +908,32 @@ class RemediationSecurityTest {
         published.setTeacher(teacherB);
         published.setLanguage(language);
         published.setSections(List.of(sectionB));
-        published.setDueDate(LocalDateTime.now().plusDays(2));
+        published.setDueDate(Instant.now().plus(2, ChronoUnit.DAYS));
         published.setMaxScore(100);
         published.setStatus(Assignment.Status.PUBLISHED);
         published = assignmentRepository.save(published);
 
-        // Two duplicate legacy submission rows for studentA on the same assignment (student2 has 0)
-        Submission dup1 = new Submission();
-        dup1.setAssignment(published);
-        dup1.setStudent(studentA);
-        dup1.setCode("v1");
-        dup1.setSubmitAt(LocalDateTime.now());
-        dup1.setStatus(Submission.Status.SUBMITTED);
-        submissionRepository.save(dup1);
+        // One submission row for studentA on the assignment (student2 has 0)
+        Submission s1Sub = new Submission();
+        s1Sub.setAssignment(published);
+        s1Sub.setStudent(studentA);
+        s1Sub.setCode("v1");
+        s1Sub.setSubmitAt(Instant.now());
+        s1Sub.setStatus(Submission.Status.SUBMITTED);
+        submissionRepository.save(s1Sub);
 
-        Submission dup2 = new Submission();
-        dup2.setAssignment(published);
-        dup2.setStudent(studentA);
-        dup2.setCode("v2");
-        dup2.setSubmitAt(LocalDateTime.now());
-        dup2.setStatus(Submission.Status.SUBMITTED);
-        submissionRepository.save(dup2);
-
-        // 1 unique (assignment, student) pair out of 2*1 = 50.0% (not 100.0%)
+        // 1 unique (assignment, student) pair out of 2*1 = 50.0%
         mockMvc.perform(get("/api/analytics/sections/" + sectionB.getId())
                 .header("Authorization", bearer(teacherBToken)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.completionRate").value(50.0));
 
-        // Now student2 also submits -> 2 unique pairs out of 2*1 = 100.0% (not 150.0%)
+        // Now student2 also submits -> 2 unique pairs out of 2*1 = 100.0%
         Submission s2Sub = new Submission();
         s2Sub.setAssignment(published);
         s2Sub.setStudent(student2);
         s2Sub.setCode("s2");
-        s2Sub.setSubmitAt(LocalDateTime.now());
+        s2Sub.setSubmitAt(Instant.now());
         s2Sub.setStatus(Submission.Status.SUBMITTED);
         submissionRepository.save(s2Sub);
 

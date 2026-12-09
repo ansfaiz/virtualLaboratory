@@ -329,7 +329,7 @@ class SecurityAuthorizationTest {
         // Send a structurally valid body; security should reject before service layer
         String body = objectMapper.writeValueAsString(Map.of(
                 "title", "Test Assignment", "description", "desc",
-                "maxScore", 100, "dueDate", "2025-12-01T00:00:00",
+                "maxScore", 100, "dueDate", "2025-12-01T00:00:00Z",
                 "languageId", 1, "sectionIds", new long[]{1L}
         ));
         mockMvc.perform(post("/api/assignments")

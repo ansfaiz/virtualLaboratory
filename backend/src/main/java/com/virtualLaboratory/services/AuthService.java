@@ -4,6 +4,8 @@ import com.virtualLaboratory.dto.auth.LoginRequest;
 import com.virtualLaboratory.dto.auth.LoginResponse;
 import com.virtualLaboratory.dto.user.UserDTO;
 import com.virtualLaboratory.entities.User;
+import com.virtualLaboratory.exception.ResourceNotFoundException;
+import com.virtualLaboratory.exception.UnauthorizedException;
 import com.virtualLaboratory.mapper.UserMapper;
 import com.virtualLaboratory.repository.UserRepository;
 import com.virtualLaboratory.security.JwtService;
@@ -56,9 +58,12 @@ public class AuthService {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         String email = authentication != null ? authentication.getName() : null;
         if (email == null) {
-            throw new IllegalStateException("Unauthenticated");
+            throw new UnauthorizedException("Unauthenticated");
         }
         User user = userRepository.findByEmail(email);
+        if (user == null) {
+            throw new ResourceNotFoundException("User not found");
+        }
         return userMapper.toDto(user, userService.getBatchId(user));
     }
 }

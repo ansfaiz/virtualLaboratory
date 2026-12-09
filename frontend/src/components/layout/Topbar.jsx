@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
-import { Bell, User, LogOut, ChevronRight, Check, X, KeyRound, Menu } from 'lucide-react'
+import { Bell, User, LogOut, ChevronRight, KeyRound, Menu } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../../context/useAuth'
 import { Avatar, Badge } from '../ui/index.jsx'
@@ -8,21 +8,6 @@ import Button from '../ui/Button'
 import { Input } from '../forms'
 import { useToast } from '../ui/useToast'
 import { userService } from '../../services'
-
-// ─── Sample notifications (static preview — replace with real API when backend ready) ──
-const MOCK_NOTIFICATIONS = [
-  { id: 1, type: 'submission', message: 'Aarav Patel submitted Binary Search Tree', time: '2 min ago', read: false },
-  { id: 2, type: 'grade',      message: 'Your assignment was graded: 92/100',        time: '1 hr ago',  read: false },
-  { id: 3, type: 'system',     message: 'Python runtime updated to 3.12.2',           time: '3 hr ago',  read: true  },
-  { id: 4, type: 'submission', message: 'Sneha Gupta submitted Merge Sort',           time: 'Yesterday', read: true  },
-  { id: 5, type: 'system',     message: 'New section CS401-B created',                time: '2 days ago',read: true  },
-]
-
-const NOTIF_ICON = {
-  submission: '📝',
-  grade:      '⭐',
-  system:     '🔔',
-}
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 function useClickOutside(ref, handler) {
@@ -35,11 +20,9 @@ function useClickOutside(ref, handler) {
 
 const ROLE_LABEL = {
   ADMIN: 'Administrator', TEACHER: 'Instructor', STUDENT: 'Student',
-  Coordinator: 'Coordinator', Deen: 'Deen',
 }
 const ROLE_BADGE = {
   ADMIN: 'blue', TEACHER: 'amber', STUDENT: 'green',
-  Coordinator: 'default', Deen: 'rose',
 }
 
 // ─── Component ────────────────────────────────────────────────────────────────
@@ -51,7 +34,6 @@ export default function Topbar({ title, onOpenMobileMenu }) {
   // Dropdown states
   const [profileOpen, setProfileOpen]   = useState(false)
   const [notifOpen,   setNotifOpen]     = useState(false)
-  const [notifications, setNotifications] = useState(MOCK_NOTIFICATIONS)
 
   // Modals
   const [editModal,     setEditModal]     = useState(false)
@@ -62,7 +44,7 @@ export default function Topbar({ title, onOpenMobileMenu }) {
   const [editLoading, setEditLoading] = useState(false)
 
   // Change password form
-  const [pwForm, setPwForm]     = useState({ newPassword: '', confirm: '' })
+  const [pwForm, setPwForm]     = useState({ currentPassword: '', newPassword: '', confirm: '' })
   const [pwLoading, setPwLoading] = useState(false)
   const [showPw, setShowPw]     = useState(false)
 
@@ -72,8 +54,6 @@ export default function Topbar({ title, onOpenMobileMenu }) {
   useClickOutside(profileRef, () => setProfileOpen(false))
   useClickOutside(notifRef,   () => setNotifOpen(false))
 
-  const unreadCount = notifications.filter(n => !n.read).length
-
   const openEditModal = () => {
     setEditForm({ name: user?.name ?? '', email: user?.email ?? '' })
     setProfileOpen(false)
@@ -81,46 +61,56 @@ export default function Topbar({ title, onOpenMobileMenu }) {
   }
 
   const openPasswordModal = () => {
-    setPwForm({ newPassword: '', confirm: '' })
+    setPwForm({ currentPassword: '', newPassword: '', confirm: '' })
     setProfileOpen(false)
     setPasswordModal(true)
   }
 
-  // PUT /api/users/:id { name, email }
+  // PUT /api/users/me { name, email }
   const handleEditSubmit = async () => {
-    if (!editForm.name || !editForm.email) {
+    const name = editForm.name.trim()
+    const email = editForm.email.trim()
+    if (!name || !email) {
       toast('Name and email are required', 'error'); return
     }
     setEditLoading(true)
     try {
-      await userService.update(user.id, { name: editForm.name, email: editForm.email })
-      // Update AuthContext state + localStorage immediately — no re-login needed
-      updateUser({ name: editForm.name, email: editForm.email })
-      toast('Profile updated successfully!', 'success')
+      const emailChanged = email !== (user?.email ?? '')
+      await userService.updateMe({ name, email })
       setEditModal(false)
+      if (emailChanged) {
+        toast('Email updated. Please sign in again with your new email.', 'success')
+        await logout()
+        navigate('/login')
+      } else {
+        updateUser({ name, email })
+        toast('Profile updated successfully!', 'success')
+      }
     } catch (e) {
       toast(e?.response?.data?.message || 'Update failed', 'error')
     } finally { setEditLoading(false) }
   }
 
-  // PUT /api/users/:id/password { newPassword }
+  // PUT /api/users/me/password { currentPassword, newPassword }
   const handlePasswordSubmit = async () => {
+    if (!pwForm.currentPassword) { toast('Enter your current password', 'error'); return }
     if (!pwForm.newPassword) { toast('Enter a new password', 'error'); return }
+    if (pwForm.newPassword.length < 8) { toast('Password must be at least 8 characters', 'error'); return }
     if (pwForm.newPassword !== pwForm.confirm) { toast('Passwords do not match', 'error'); return }
-    if (pwForm.newPassword.length < 6) { toast('Password must be at least 6 characters', 'error'); return }
     setPwLoading(true)
     try {
-      await userService.resetPassword(user.id, { newPassword: pwForm.newPassword })
-      toast('Password changed successfully', 'success')
+      await userService.changeMyPassword({
+        currentPassword: pwForm.currentPassword,
+        newPassword: pwForm.newPassword,
+      })
       setPasswordModal(false)
+      toast('Password changed. Please sign in again.', 'success')
+      await logout()
+      navigate('/login')
     } catch (e) {
       toast(e?.response?.data?.message || 'Password change failed', 'error')
     } finally { setPwLoading(false) }
   }
-
-  const markAllRead = () => setNotifications(n => n.map(x => ({ ...x, read: true })))
-  const markRead = (id) => setNotifications(n => n.map(x => x.id === id ? { ...x, read: true } : x))
-  const removeNotif = (id) => setNotifications(n => n.filter(x => x.id !== id))
 
   const handleLogout = async () => {
     setProfileOpen(false)
@@ -153,76 +143,23 @@ export default function Topbar({ title, onOpenMobileMenu }) {
           {/* ── Notifications ── */}
           <div ref={notifRef} className="relative">
             <button
+              type="button"
+              aria-label="Notifications"
               onClick={() => { setNotifOpen(v => !v); setProfileOpen(false) }}
               className="p-2 rounded-lg hover:bg-[#F1EBDD] text-[#817568] hover:text-[#40352B] transition-colors relative">
               <Bell className="h-4 w-4" />
-              {unreadCount > 0 && (
-                <span className="absolute top-1 right-1 min-w-[16px] h-4 bg-[#A87950] rounded-full flex items-center justify-center text-[9px] font-bold text-[#FFFEFA] px-0.5">
-                  {unreadCount > 9 ? '9+' : unreadCount}
-                </span>
-              )}
             </button>
 
             {/* Notification Panel */}
             {notifOpen && (
               <div className="absolute right-0 top-full mt-2 w-80 bg-[#FFFEFA] rounded-2xl shadow-card-hover border border-[#E5DCCB] overflow-hidden animate-slide-up z-50">
-                {/* Header */}
                 <div className="flex items-center justify-between px-4 py-3 border-b border-[#E5DCCB] bg-[#F1EBDD]/50">
-                  <div className="flex items-center gap-2">
-                    <h3 className="text-sm font-semibold text-[#40352B]">Notifications</h3>
-                    {unreadCount > 0 && (
-                      <span className="px-1.5 py-0.5 rounded-full bg-walnut-100 text-walnut-700 text-xs font-semibold">
-                        {unreadCount} new
-                      </span>
-                    )}
-                  </div>
-                  {unreadCount > 0 && (
-                    <button onClick={markAllRead}
-                      className="text-xs text-[#A87950] hover:underline font-medium transition-colors">
-                      Mark all read
-                    </button>
-                  )}
+                  <h3 className="text-sm font-semibold text-[#40352B]">Notifications</h3>
                 </div>
-
-                {/* List */}
-                <div className="max-h-72 overflow-y-auto divide-y divide-[#E5DCCB]/70">
-                  {notifications.length === 0 ? (
-                    <div className="py-10 text-center">
-                      <p className="text-2xl mb-2">🔔</p>
-                      <p className="text-sm text-[#817568]">All caught up!</p>
-                    </div>
-                  ) : notifications.map(n => (
-                    <div key={n.id}
-                      className={`flex items-start gap-3 px-4 py-3 hover:bg-[#F7F4EC] transition-colors group ${!n.read ? 'bg-[#FBF7F2]' : ''}`}>
-                      <span className="text-lg shrink-0 mt-0.5">{NOTIF_ICON[n.type]}</span>
-                      <div className="flex-1 min-w-0">
-                        <p className={`text-sm leading-snug ${!n.read ? 'text-[#40352B] font-medium' : 'text-[#817568]'}`}>
-                          {n.message}
-                        </p>
-                        <p className="text-xs text-[#817568]/80 mt-0.5">{n.time}</p>
-                      </div>
-                      <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
-                        {!n.read && (
-                          <button onClick={() => markRead(n.id)} title="Mark read"
-                            className="p-1 rounded hover:bg-[#F1EBDD] text-[#817568] hover:text-sage-600 transition-colors">
-                            <Check className="h-3 w-3" />
-                          </button>
-                        )}
-                        <button onClick={() => removeNotif(n.id)} title="Dismiss"
-                          className="p-1 rounded hover:bg-[#F1EBDD] text-[#817568] hover:text-rose-500 transition-colors">
-                          <X className="h-3 w-3" />
-                        </button>
-                      </div>
-                      {!n.read && <div className="w-1.5 h-1.5 rounded-full bg-[#A87950] shrink-0 mt-1.5" />}
-                    </div>
-                  ))}
-                </div>
-
-                {/* Footer */}
-                <div className="px-4 py-2.5 border-t border-[#E5DCCB] bg-[#F1EBDD]/60">
-                  <p className="text-xs text-[#817568] text-center">
-                    {notifications.length === 0 ? 'No new notifications' : `${notifications.length} sample notification${notifications.length !== 1 ? 's' : ''}`}
-                  </p>
+                <div className="py-10 px-4 text-center">
+                  <Bell className="h-6 w-6 text-[#A87950] mx-auto mb-2 opacity-70" />
+                  <p className="text-sm font-medium text-[#40352B]">No notifications yet</p>
+                  <p className="text-xs text-[#817568] mt-1">Updates will appear here once notifications are enabled.</p>
                 </div>
               </div>
             )}
@@ -234,6 +171,8 @@ export default function Topbar({ title, onOpenMobileMenu }) {
           {/* ── Profile Dropdown ── */}
           <div ref={profileRef} className="relative">
             <button
+              type="button"
+              aria-label="Account menu"
               onClick={() => { setProfileOpen(v => !v); setNotifOpen(false) }}
               className={`flex items-center gap-2.5 pl-1 pr-2.5 py-1.5 rounded-xl transition-all ${
                 profileOpen
@@ -358,11 +297,15 @@ export default function Topbar({ title, onOpenMobileMenu }) {
           <Button onClick={handlePasswordSubmit} loading={pwLoading}>Update Password</Button>
         </>}>
         <div className="space-y-4">
+          <Input label="Current Password" type={showPw ? 'text' : 'password'}
+            value={pwForm.currentPassword}
+            onChange={e => setPwForm(f => ({ ...f, currentPassword: e.target.value }))}
+            placeholder="Enter current password" />
           <div className="relative">
             <Input label="New Password" type={showPw ? 'text' : 'password'}
               value={pwForm.newPassword}
               onChange={e => setPwForm(f => ({ ...f, newPassword: e.target.value }))}
-              placeholder="Min. 6 characters" />
+              placeholder="Min. 8 characters" />
             <button type="button" onClick={() => setShowPw(v => !v)}
               className="absolute right-3 bottom-3 text-[#817568] hover:text-[#40352B] transition-colors text-xs font-medium">
               {showPw ? 'Hide' : 'Show'}

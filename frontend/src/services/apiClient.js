@@ -26,24 +26,27 @@ apiClient.interceptors.request.use(
 
 // Endpoints that are Permit All — a 401 here should NOT trigger a session
 // logout redirect (e.g. wrong password on login, or unauthenticated signup)
-// Per API spec: /api/users/**, POST /api/auth/login, POST /api/auth/logout
-const PUBLIC_PATHS = [
-  '/auth/login',
-  '/auth/logout',
-  '/users',           // all /api/users/** are permit all per SecurityConfig
-]
+// Only POST /auth/login, POST /auth/logout, and POST /users (or /users/) are public.
+function isPublicAuthRequest(config) {
+  const method = (config?.method || 'get').toUpperCase()
+  const rawUrl = (config?.url || '').split('?')[0]
+  const path = rawUrl.startsWith('/api/') ? rawUrl.slice(4) : rawUrl
+  if (method !== 'POST') return false
+  return path === '/auth/login' || path === '/auth/logout' || path === '/users' || path === '/users/'
+}
 
 // Response interceptor — redirect to /login on 401 for protected routes only
 apiClient.interceptors.response.use(
   (response) => response,
   (error) => {
-    const url              = error.config?.url ?? ''
-    const isPublic         = PUBLIC_PATHS.some(p => url.includes(p))
+    const isPublic = isPublicAuthRequest(error.config)
 
     if (error.response?.status === 401 && !isPublic) {
       localStorage.removeItem('vlab_token')
       localStorage.removeItem('vlab_user')
-      window.location.href = '/login'
+      if (window.location.pathname !== '/login') {
+        window.location.href = '/login'
+      }
     }
     return Promise.reject(error)
   }

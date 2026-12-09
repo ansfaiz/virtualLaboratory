@@ -3,6 +3,8 @@ package com.virtualLaboratory.services;
 import com.virtualLaboratory.entities.academics.Student;
 import com.virtualLaboratory.entities.academics.Teacher;
 import com.virtualLaboratory.entities.User;
+import com.virtualLaboratory.exception.ResourceNotFoundException;
+import com.virtualLaboratory.exception.UnauthorizedException;
 import com.virtualLaboratory.repository.StudentRepository;
 import com.virtualLaboratory.repository.TeacherRepository;
 import com.virtualLaboratory.repository.UserRepository;
@@ -28,11 +30,11 @@ public class CurrentUserService {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         String email = authentication != null ? authentication.getName() : null;
         if (email == null) {
-            throw new IllegalStateException("Unauthenticated");
+            throw new UnauthorizedException("Unauthenticated");
         }
         User user = userRepository.findByEmail(email);
         if (user == null) {
-            throw new IllegalStateException("User not found");
+            throw new ResourceNotFoundException("User not found");
         }
         return user;
     }
@@ -40,12 +42,12 @@ public class CurrentUserService {
     public Teacher getCurrentTeacher() {
         User user = getCurrentUser();
         return teacherRepository.findById(user.getId())
-            .orElseThrow(() -> new IllegalStateException("Teacher not found"));
+            .orElseThrow(() -> new ResourceNotFoundException("Teacher not found"));
     }
 
     public Student getCurrentStudent() {
         User user = getCurrentUser();
         return studentRepository.findById(user.getId())
-            .orElseThrow(() -> new IllegalStateException("Student not found"));
+            .orElseThrow(() -> new ResourceNotFoundException("Student not found"));
     }
 }

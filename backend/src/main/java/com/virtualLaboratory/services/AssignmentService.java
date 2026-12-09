@@ -23,7 +23,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -257,7 +257,7 @@ public class AssignmentService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                 "Assignment must be assigned to at least one section before publishing");
         }
-        if (assignment.getDueDate() == null || !assignment.getDueDate().isAfter(LocalDateTime.now())) {
+        if (assignment.getDueDate() == null || !assignment.getDueDate().isAfter(Instant.now())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                 "Assignment due date must be in the future before publishing");
         }
@@ -369,7 +369,8 @@ public class AssignmentService {
     }
 
     private String submissionStatus(Long assignmentId, Long studentId) {
-        Submission submission = submissionRepository.findByAssignmentIdAndStudentId(assignmentId, studentId);
-        return submission != null ? submission.getStatus().name() : "PENDING";
+        return submissionRepository.findFirstByAssignmentIdAndStudentIdOrderByIdDesc(assignmentId, studentId)
+            .map(s -> s.getStatus().name())
+            .orElse("PENDING");
     }
 }

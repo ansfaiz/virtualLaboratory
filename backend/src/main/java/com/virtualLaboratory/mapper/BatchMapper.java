@@ -28,6 +28,9 @@ public class BatchMapper {
         if (request.year() != null) {
             batch.setYear(request.year());
         }
+        if (request.startDate() != null) {
+            batch.setStartDate(request.startDate());
+        }
     }
 
     public BatchDTO toDto(Batch batch, int studentCount) {

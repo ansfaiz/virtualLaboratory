@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { BookMarked, CheckCircle2, Clock, Trophy, TrendingUp, Flame } from 'lucide-react'
 import { StatCard, Card, CardHeader, CardBody } from '../../components/ui/index.jsx'
+import ErrorState from '../../components/ui/ErrorState'
 import { statusColor, formatDate } from '../../utils'
 import { useAuth } from '../../context/useAuth'
 import Button from '../../components/ui/Button'
@@ -14,20 +15,17 @@ export default function StudentDashboard() {
 
   // GET /analytics/student
   // Response: { pending, submitted, graded, avgScore, streak, rank }
-  const { data: stats, loading: statsLoading } = useFetch(() =>
+  const { data: stats, loading: statsLoading, error: statsError, errorStatus: statsErrorStatus, refetch: refetchStats } = useFetch(() =>
     analyticsService.studentStats().then(r => r.data)
   )
 
   // GET /assignments/student
-  // Response: List<AssignmentWithStatusDTO> — includes submissionStatus: PENDING|SUBMITTED|GRADED
-  // AssignmentWithStatusDTO: { id, title, description, starterCode, languageId, sectionIds[], dueDate, maxScore, status, teacherId, submissionStatus }
-  const { data: assignments = [], loading: assnLoading } = useFetch(() =>
+  const { data: assignments = [], loading: assnLoading, error: assnError, errorStatus: assnErrorStatus, refetch: refetchAssn } = useFetch(() =>
     assignmentService.getForStudent().then(r => r.data)
   )
 
   // GET /submissions/my
-  // Response: List<SubmissionDTO> { id, assignmentId, studentId, code, submitAt, marks, feedback, status, stdout, stderr, exitCode, executionMs }
-  const { data: mySubmissions = [], loading: subsLoading } = useFetch(() =>
+  const { data: mySubmissions = [], loading: subsLoading, error: subsError, errorStatus: subsErrorStatus, refetch: refetchSubs } = useFetch(() =>
     submissionService.getMine().then(r => r.data)
   )
 
@@ -53,18 +51,24 @@ export default function StudentDashboard() {
         </div>
         <div className="flex items-center gap-2 px-4 py-2 bg-amber-50 rounded-xl border border-amber-200">
           <Flame className="h-5 w-5 text-amber-600" />
-          <span className="text-sm font-semibold text-amber-700">{stats?.streak ?? 0} day streak</span>
+          <span className="text-sm font-semibold text-amber-700">
+            {stats?.streak != null ? `${stats.streak} day streak` : '—'}
+          </span>
         </div>
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        {statsLoading ? Array(4).fill(0).map((_, i) => <Skeleton key={i} className="h-24 rounded-xl" />) : <>
-          <StatCard label="Pending"    value={stats?.pending   ?? 0}                      icon={Clock}        color="amber"  />
-          <StatCard label="Submitted"  value={stats?.submitted ?? 0}                      icon={CheckCircle2} color="blue"   />
-          <StatCard label="Graded"     value={stats?.graded    ?? 0}                      icon={Trophy}       color="green"  />
-          <StatCard label="Avg. Score" value={`${Math.round(stats?.avgScore ?? 0)}%`}     icon={TrendingUp}   color="violet" />
-        </>}
-      </div>
+      {statsError ? (
+        <ErrorState status={statsErrorStatus} message={statsError} onRetry={refetchStats} />
+      ) : (
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          {statsLoading ? Array(4).fill(0).map((_, i) => <Skeleton key={i} className="h-24 rounded-xl" />) : <>
+            <StatCard label="Pending"    value={stats?.pending   ?? 0}                      icon={Clock}        color="amber"  />
+            <StatCard label="Submitted"  value={stats?.submitted ?? 0}                      icon={CheckCircle2} color="blue"   />
+            <StatCard label="Graded"     value={stats?.graded    ?? 0}                      icon={Trophy}       color="green"  />
+            <StatCard label="Avg. Score" value={stats?.avgScore != null ? `${Math.round(stats.avgScore)}%` : '—'} icon={TrendingUp} color="violet" />
+          </>}
+        </div>
+      )}
 
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
         <div className="xl:col-span-2">
@@ -77,7 +81,9 @@ export default function StudentDashboard() {
                 </Link>
               </div>
             </CardHeader>
-            {assnLoading ? (
+            {assnError ? (
+              <div className="p-4"><ErrorState status={assnErrorStatus} message={assnError} onRetry={refetchAssn} /></div>
+            ) : assnLoading ? (
               <div className="p-4 space-y-3">{Array(3).fill(0).map((_, i) => <Skeleton key={i} className="h-14 rounded-lg" />)}</div>
             ) : upcomingAssignments.length === 0 ? (
               <div className="px-5 py-10 text-center text-sm text-[#817568]">All caught up! No pending assignments.</div>
@@ -115,13 +121,15 @@ export default function StudentDashboard() {
             <h3 className="font-serif text-base font-semibold text-[#40352B]">Recent Grades</h3>
           </CardHeader>
           <CardBody className="space-y-3">
-            {subsLoading ? (
+            {subsError ? (
+              <ErrorState status={subsErrorStatus} message={subsError} onRetry={refetchSubs} />
+            ) : subsLoading ? (
               Array(3).fill(0).map((_, i) => <Skeleton key={i} className="h-16 rounded-xl" />)
             ) : recentGrades.length === 0 ? (
               <p className="text-sm text-[#817568] text-center py-4">No grades yet</p>
             ) : recentGrades.map((s) => {
-              // SubmissionDTO: marks is the score field
-              const pct = s.marks / (s.maxScore ?? 100)
+              const max = s.assignmentMaxScore ?? s.maxScore ?? 100
+              const pct = s.marks / max
               return (
                 <div key={s.id} className="p-3.5 rounded-xl bg-[#F7F4EC] border border-[#E5DCCB]">
                   <div className="flex items-center justify-between mb-2">
@@ -130,7 +138,7 @@ export default function StudentDashboard() {
                     </p>
                     <span className={`font-mono text-sm font-bold shrink-0 ${
                       pct >= 0.9 ? 'text-sage-700' : pct >= 0.7 ? 'text-amber-600' : 'text-rose-600'
-                    }`}>{s.marks}/{s.maxScore ?? 100}</span>
+                    }`}>{s.marks}/{max}</span>
                   </div>
                   <div className="h-1.5 bg-[#E5DCCB] rounded-full overflow-hidden mb-2">
                     <div className={`h-full rounded-full ${pct >= 0.9 ? 'bg-[#87947A]' : pct >= 0.7 ? 'bg-amber-500' : 'bg-rose-500'}`}

@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { useState } from 'react'
 import { Clock, CheckCircle2, BookMarked } from 'lucide-react'
 import { Card, EmptyState } from '../../components/ui/index.jsx'
+import ErrorState from '../../components/ui/ErrorState'
 import { SearchInput } from '../../components/forms'
 import { statusColor, formatDate } from '../../utils'
 import Button from '../../components/ui/Button'
@@ -18,7 +19,7 @@ export default function StudentAssignmentsPage() {
   // GET /assignments/student
   // Response: List<AssignmentWithStatusDTO>
   // { id, title, description, starterCode, languageId, sectionIds[], dueDate, maxScore, status, teacherId, submissionStatus }
-  const { data: assignments = [], loading } = useFetch(() =>
+  const { data: assignments = [], loading, error, errorStatus, refetch } = useFetch(() =>
     assignmentService.getForStudent().then(r => r.data)
   )
 
@@ -43,7 +44,9 @@ export default function StudentAssignmentsPage() {
         </div>
       </div>
 
-      {loading ? (
+      {error ? (
+        <ErrorState status={errorStatus} message={error} onRetry={refetch} />
+      ) : loading ? (
         <div className="space-y-3">{Array(5).fill(0).map((_, i) => <Skeleton key={i} className="h-24 rounded-xl" />)}</div>
       ) : filtered.length === 0 ? (
         <EmptyState icon={BookMarked} title="No assignments found" description="Try changing your filters" />

@@ -24,7 +24,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -58,6 +58,7 @@ public class SubmissionService {
      * ADMIN: returns all submissions (no teacher filter).
      * TEACHER: returns only submissions for their own assignments.
      */
+    @Transactional(readOnly = true)
     public Page<SubmissionDTO> getSubmissions(Long assignmentId, String status, Long sectionId, Pageable pageable) {
         User currentUser = currentUserService.getCurrentUser();
         Long teacherId = null;
@@ -99,7 +100,7 @@ public class SubmissionService {
         }
 
         // Enforce due-date policy (N3): reject submissions after dueDate with 409 Conflict
-        if (assignment.getDueDate() != null && LocalDateTime.now().isAfter(assignment.getDueDate())) {
+        if (assignment.getDueDate() != null && Instant.now().isAfter(assignment.getDueDate())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Assignment due date has passed");
         }
 
@@ -119,7 +120,7 @@ public class SubmissionService {
         if (!existingList.isEmpty()) {
             Submission existing = existingList.get(0);
             existing.setCode(request.code());
-            existing.setSubmitAt(LocalDateTime.now());
+            existing.setSubmitAt(Instant.now());
             existing.setStatus(Submission.Status.SUBMITTED);
             return submissionMapper.toDto(submissionRepository.save(existing));
         }
@@ -128,7 +129,7 @@ public class SubmissionService {
         submission.setAssignment(assignment);
         submission.setStudent(student);
         submission.setCode(request.code());
-        submission.setSubmitAt(LocalDateTime.now());
+        submission.setSubmitAt(Instant.now());
         submission.setStatus(Submission.Status.SUBMITTED);
         return submissionMapper.toDto(submissionRepository.save(submission));
     }
@@ -147,6 +148,7 @@ public class SubmissionService {
      * TEACHER: only submissions for assignments they own.
      * STUDENT: their own submission only.
      */
+    @Transactional(readOnly = true)
     public SubmissionDTO getSubmission(Long id) {
         Submission submission = submissionRepository.findById(id)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Submission not found"));
@@ -211,12 +213,14 @@ public class SubmissionService {
      * TEACHER: only submissions for their own assignment.
      * ADMIN: all submissions for the assignment.
      */
+    @Transactional(readOnly = true)
     public List<SubmissionDTO> getAssignmentSubmissions(Long assignmentId) {
         User user = currentUserService.getCurrentUser();
         if (user.getRole() == User.Role.STUDENT) {
             Student student = currentUserService.getCurrentStudent();
-            Submission submission = submissionRepository.findByAssignmentIdAndStudentId(assignmentId, student.getId());
-            return submission != null ? List.of(submissionMapper.toDto(submission)) : List.of();
+            return submissionRepository.findFirstByAssignmentIdAndStudentIdOrderByIdDesc(assignmentId, student.getId())
+                .map(s -> List.of(submissionMapper.toDto(s)))
+                .orElse(List.of());
         }
         if (user.getRole() == User.Role.TEACHER) {
             Assignment assignment = assignmentRepository.findById(assignmentId)
@@ -238,6 +242,7 @@ public class SubmissionService {
     }
 
     /** STUDENT only — returns all of their own submissions (accessible via @PreAuthorize). */
+    @Transactional(readOnly = true)
     public List<SubmissionDTO> getMySubmissions() {
         Student student = currentUserService.getCurrentStudent();
         return submissionRepository.findByStudentId(student.getId()).stream()

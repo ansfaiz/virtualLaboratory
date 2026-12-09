@@ -60,7 +60,7 @@ export default function App() {
 
               {/* ─── Teacher ───────────────────────────────────────────────── */}
               <Route path="/teacher" element={
-                <ProtectedRoute allowedRoles={['TEACHER', 'ADMIN']}>
+                <ProtectedRoute allowedRoles={['TEACHER']}>
                   <ErrorBoundary>
                     <AppShell />
                   </ErrorBoundary>
@@ -76,7 +76,7 @@ export default function App() {
 
               {/* ─── Student ───────────────────────────────────────────────── */}
               <Route path="/student" element={
-                <ProtectedRoute allowedRoles={['STUDENT', 'TEACHER', 'ADMIN']}>
+                <ProtectedRoute allowedRoles={['STUDENT']}>
                   <ErrorBoundary>
                     <AppShell />
                   </ErrorBoundary>

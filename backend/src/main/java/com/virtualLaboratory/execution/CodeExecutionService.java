@@ -92,6 +92,14 @@ public class CodeExecutionService {
         String stdout = result.stdout() != null ? result.stdout() : "";
         String stderr = result.stderr() != null ? result.stderr() : "";
         Integer exitCode = result.exitCodeKnown() ? result.exitCode() : null;
-        return new SubmissionRunResponse(stdout, stderr, exitCode, result.executionMs());
+        return new SubmissionRunResponse(
+            stdout,
+            stderr,
+            exitCode,
+            result.executionMs(),
+            result.status(),
+            result.memoryKb(),
+            result.diagnostics()
+        );
     }
 }

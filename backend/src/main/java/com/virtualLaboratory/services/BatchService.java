@@ -4,6 +4,7 @@ import com.virtualLaboratory.dto.batch.BatchCreateRequest;
 import com.virtualLaboratory.dto.batch.BatchDTO;
 import com.virtualLaboratory.dto.batch.BatchUpdateRequest;
 import com.virtualLaboratory.entities.academicStructureEntities.Batch;
+import com.virtualLaboratory.exception.ResourceNotFoundException;
 import com.virtualLaboratory.mapper.BatchMapper;
 import com.virtualLaboratory.repository.BatchRepository;
 import com.virtualLaboratory.repository.SectionRepository;
@@ -36,6 +37,7 @@ public class BatchService {
         this.batchMapper = batchMapper;
     }
 
+    @Transactional(readOnly = true)
     public List<BatchDTO> getAll() {
         List<Batch> batches = batchRepository.findAll();
         if (batches.isEmpty()) {
@@ -68,9 +70,10 @@ public class BatchService {
             .collect(Collectors.toList());
     }
 
+    @Transactional(readOnly = true)
     public BatchDTO getById(Long id) {
         Batch batch = batchRepository.findById(id)
-            .orElseThrow(() -> new IllegalArgumentException("Batch not found"));
+            .orElseThrow(() -> new ResourceNotFoundException("Batch not found"));
         return batchMapper.toDto(batch, studentRepository.findByBatchId(batch.getId()).size());
     }
 
@@ -84,7 +87,7 @@ public class BatchService {
     @Transactional
     public BatchDTO update(Long id, BatchUpdateRequest request) {
         Batch batch = batchRepository.findById(id)
-            .orElseThrow(() -> new IllegalArgumentException("Batch not found"));
+            .orElseThrow(() -> new ResourceNotFoundException("Batch not found"));
         batchMapper.updateEntity(batch, request);
         Batch saved = batchRepository.save(batch);
         return batchMapper.toDto(saved, studentRepository.findByBatchId(saved.getId()).size());
@@ -93,7 +96,7 @@ public class BatchService {
     @Transactional
     public void delete(Long id) {
         Batch batch = batchRepository.findById(id)
-            .orElseThrow(() -> new IllegalArgumentException("Batch not found"));
+            .orElseThrow(() -> new ResourceNotFoundException("Batch not found"));
         if (!studentRepository.findByBatchId(id).isEmpty()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Batch has enrolled students");
         }

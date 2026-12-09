@@ -2,18 +2,19 @@ import { useState, useEffect } from 'react'
 import { useNavigate, useLocation, Link } from 'react-router-dom'
 import { FlaskConical, Eye, EyeOff, Lock, Mail, ArrowRight, CheckCircle2, BookOpen, ShieldCheck, Code2 } from 'lucide-react'
 import { useAuth } from '../../context/useAuth'
+import { DEMO_MODE } from '../../services'
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
 const ROLE_ROUTES = {
-  ADMIN:       '/admin',
-  TEACHER:     '/teacher',
-  STUDENT:     '/student',
-  Coordinator: '/admin',
-  Deen:        '/admin',
+  ADMIN:   '/admin',
+  TEACHER: '/teacher',
+  STUDENT: '/student',
 }
 
-const DEMO_ACCOUNTS = [
+const SHOW_DEMO_QUICK_FILL = import.meta.env.DEV && DEMO_MODE
+
+const DEMO_ACCOUNTS = SHOW_DEMO_QUICK_FILL ? [
   {
     label: 'Admin',
     role: 'ADMIN',
@@ -38,7 +39,7 @@ const DEMO_ACCOUNTS = [
     dot: 'bg-sage-500',
     description: 'Code & submit work',
   },
-]
+] : []
 
 const PILLARS = [
   { icon: Code2, label: 'Multi-language laboratory', sub: 'Write, compile, and test coursework in one workspace' },
@@ -190,40 +191,44 @@ export default function LoginPage() {
               </p>
             </div>
 
-            {/* Quick demo account selector */}
-            <div className="mb-6">
-              <p className="text-[11px] font-semibold text-[#817568] uppercase tracking-[0.08em] mb-2">
-                Demo quick-fill
-              </p>
-              <div className="grid grid-cols-3 gap-2">
-                {DEMO_ACCOUNTS.map(acc => (
-                  <button
-                    key={acc.role}
-                    type="button"
-                    onClick={() => fillDemo(acc)}
-                    className={`relative flex flex-col items-start px-3 py-2.5 rounded-xl text-left border transition-all duration-150 ${
-                      activeDemo === acc.role
-                        ? 'border-[#A87950] bg-walnut-50'
-                        : 'border-[#E5DCCB] bg-[#F7F4EC] hover:border-walnut-300'
-                    }`}
-                  >
-                    {activeDemo === acc.role && (
-                      <CheckCircle2 className="absolute top-2 right-2 h-3.5 w-3.5 text-[#A87950]" />
-                    )}
-                    <span className={`w-2 h-2 rounded-full mb-1.5 ${acc.dot}`} />
-                    <span className="text-xs font-semibold text-[#40352B] leading-none">{acc.label}</span>
-                    <span className="text-[10px] text-[#817568] mt-1 leading-tight">{acc.description}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
+            {/* Quick demo account selector (dev + DEMO_MODE only) */}
+            {SHOW_DEMO_QUICK_FILL && (
+              <>
+                <div className="mb-6">
+                  <p className="text-[11px] font-semibold text-[#817568] uppercase tracking-[0.08em] mb-2">
+                    Demo quick-fill
+                  </p>
+                  <div className="grid grid-cols-3 gap-2">
+                    {DEMO_ACCOUNTS.map(acc => (
+                      <button
+                        key={acc.role}
+                        type="button"
+                        onClick={() => fillDemo(acc)}
+                        className={`relative flex flex-col items-start px-3 py-2.5 rounded-xl text-left border transition-all duration-150 ${
+                          activeDemo === acc.role
+                            ? 'border-[#A87950] bg-walnut-50'
+                            : 'border-[#E5DCCB] bg-[#F7F4EC] hover:border-walnut-300'
+                        }`}
+                      >
+                        {activeDemo === acc.role && (
+                          <CheckCircle2 className="absolute top-2 right-2 h-3.5 w-3.5 text-[#A87950]" />
+                        )}
+                        <span className={`w-2 h-2 rounded-full mb-1.5 ${acc.dot}`} />
+                        <span className="text-xs font-semibold text-[#40352B] leading-none">{acc.label}</span>
+                        <span className="text-[10px] text-[#817568] mt-1 leading-tight">{acc.description}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
 
-            {/* Divider */}
-            <div className="flex items-center gap-3 mb-5">
-              <div className="flex-1 h-px bg-[#E5DCCB]" />
-              <span className="text-[11px] text-[#817568] font-medium uppercase tracking-wider">Credentials</span>
-              <div className="flex-1 h-px bg-[#E5DCCB]" />
-            </div>
+                {/* Divider */}
+                <div className="flex items-center gap-3 mb-5">
+                  <div className="flex-1 h-px bg-[#E5DCCB]" />
+                  <span className="text-[11px] text-[#817568] font-medium uppercase tracking-wider">Credentials</span>
+                  <div className="flex-1 h-px bg-[#E5DCCB]" />
+                </div>
+              </>
+            )}
 
             <form onSubmit={handleSubmit} className="space-y-4" noValidate>
               {/* Registration success banner */}

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { ChevronUp, ChevronDown } from 'lucide-react'
 import { Spinner, EmptyState } from './index.jsx'
+import Pagination from './Pagination'
 import { cn } from '../../utils'
 
 export default function DataTable({
@@ -12,6 +13,7 @@ export default function DataTable({
   emptyDescription,
   rowKey = 'id',
   onRowClick,
+  pagination,
 }) {
   const [sort, setSort] = useState({ key: null, dir: 'asc' })
 
@@ -90,6 +92,14 @@ export default function DataTable({
           )}
         </tbody>
       </table>
+      {pagination && (
+        <Pagination
+          page={pagination.page}
+          totalPages={pagination.totalPages}
+          totalElements={pagination.totalElements}
+          onPageChange={pagination.onPageChange}
+        />
+      )}
     </div>
   )
 }

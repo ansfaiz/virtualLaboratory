@@ -53,15 +53,15 @@ export function getLanguageName(languageId) {
  * @returns {{ studentName: string, studentEmail: string|null, [key: string]: any }}
  */
 export function getSubmissionWithName(submission) {
-  // If the backend already provided studentName, use it directly.
+  // If the backend already provided studentName, preserve studentEmail too.
   if (submission.studentName) {
-    return { ...submission, studentEmail: null }
+    return { ...submission, studentEmail: submission.studentEmail ?? null }
   }
   // Fallback: check mock catalog (DEMO_MODE=true path)
   const user = MOCK_USERS.find(u => u.id === submission.studentId)
   return {
     ...submission,
     studentName:  user?.name  ?? `Student #${submission.studentId}`,
-    studentEmail: user?.email ?? null,
+    studentEmail: submission.studentEmail ?? user?.email ?? null,
   }
 }

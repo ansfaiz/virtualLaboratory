@@ -4,6 +4,7 @@ import Button from '../../components/ui/Button'
 import { Card } from '../../components/ui/index.jsx'
 import DataTable from '../../components/ui/DataTable'
 import Modal from '../../components/ui/Modal'
+import ErrorState from '../../components/ui/ErrorState'
 import { Input } from '../../components/forms'
 import { useToast } from '../../components/ui/useToast'
 import { useFetch, useMutation } from '../../hooks'
@@ -19,7 +20,7 @@ export default function LanguagesPage() {
   const [deleteId, setDeleteId] = useState(null)
 
   // GET /languages → List<LanguageDTO> { id, name, version, extension, icon, active }
-  const { data: languages = [], loading, refetch } = useFetch(() => languageService.getAll().then(r => r.data))
+  const { data: languages = [], loading, error, errorStatus, refetch } = useFetch(() => languageService.getAll().then(r => r.data))
 
   const { mutate: createLang, loading: creating } = useMutation(languageService.create)
   const { mutate: updateLang, loading: updating } = useMutation((data) => languageService.update(modal.item?.id, data))
@@ -76,7 +77,8 @@ export default function LanguagesPage() {
     { key: 'extension', label: 'Extension',          render: val => <span className="code-chip font-mono">{val}</span> },
     { key: 'active', label: 'Status',
       render: (val, row) => (
-        <button onClick={() => handleToggle(row)}
+        <button type="button" onClick={() => handleToggle(row)}
+          aria-label={`Toggle ${row.name} active status`}
           className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ${val ? 'bg-[#87947A]' : 'bg-[#E5DCCB]'}`}>
           <span className={`inline-block h-3.5 w-3.5 transform rounded-full bg-[#FFFEFA] shadow transition-transform ${val ? 'translate-x-4.5' : 'translate-x-0.5'}`} />
         </button>
@@ -85,8 +87,8 @@ export default function LanguagesPage() {
     { key: 'actions', label: '',
       render: (_, row) => (
         <div className="flex gap-1 justify-end">
-          <button onClick={() => openEdit(row)} className="p-1.5 rounded-md hover:bg-[#F1EBDD] text-[#817568] hover:text-[#A87950] transition-colors"><Pencil className="h-3.5 w-3.5" /></button>
-          <button onClick={() => setDeleteId(row.id)} className="p-1.5 rounded-md hover:bg-rose-50 text-[#817568] hover:text-rose-500 transition-colors"><Trash2 className="h-3.5 w-3.5" /></button>
+          <button type="button" aria-label={`Edit ${row.name}`} onClick={() => openEdit(row)} className="p-1.5 rounded-md hover:bg-[#F1EBDD] text-[#817568] hover:text-[#A87950] transition-colors"><Pencil className="h-3.5 w-3.5" /></button>
+          <button type="button" aria-label={`Delete ${row.name}`} onClick={() => setDeleteId(row.id)} className="p-1.5 rounded-md hover:bg-rose-50 text-[#817568] hover:text-rose-500 transition-colors"><Trash2 className="h-3.5 w-3.5" /></button>
         </div>
       )
     },
@@ -95,11 +97,15 @@ export default function LanguagesPage() {
   return (
     <div className="space-y-5 animate-slide-up">
       <div className="flex justify-end"><Button icon={Plus} onClick={openCreate}>Add Language</Button></div>
-      <Card>
-        {loading ? <div className="p-4 space-y-3">{Array(5).fill(0).map((_, i) => <Skeleton key={i} className="h-12 rounded-lg" />)}</div>
-          : <DataTable columns={columns} data={languages} emptyIcon={Code2} emptyTitle="No languages configured" />
-        }
-      </Card>
+      {error ? (
+        <ErrorState status={errorStatus} message={error} onRetry={refetch} />
+      ) : (
+        <Card>
+          {loading ? <div className="p-4 space-y-3">{Array(5).fill(0).map((_, i) => <Skeleton key={i} className="h-12 rounded-lg" />)}</div>
+            : <DataTable columns={columns} data={languages} emptyIcon={Code2} emptyTitle="No languages configured" />
+          }
+        </Card>
+      )}
 
       <Modal open={modal.open} onClose={() => setModal({ open: false, mode: 'create', item: null })}
         title={modal.mode === 'create' ? 'Add Programming Language' : 'Edit Language'}

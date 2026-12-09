@@ -29,6 +29,7 @@ target/
 build/
 !**/src/main/**/build/
 !**/src/test/**/build/
+VLS-PHASE-1-CODE-EXECUTION-ARCHITECTURE.md
 
 ### VS Code ###
 .vscode/
@@ -55,3 +56,5 @@ VLS_Backend_Verification_Report.md
 # macOS
 .DS_Store
 /Users/cortane/Desktop/project_Full_stack/virtualLaboratory/backend/src/main/resources/.env
+VLS_Product_Vision_and_Requirements_v1.pdf
+docs

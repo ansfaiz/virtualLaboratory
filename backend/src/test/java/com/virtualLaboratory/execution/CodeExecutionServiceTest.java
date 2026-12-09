@@ -80,6 +80,9 @@ class CodeExecutionServiceTest {
         assertEquals("", response.stderr());
         assertEquals(0, response.exitCode());
         assertEquals(42L, response.executionMs());
+        assertEquals(ExecutionStatus.COMPLETED, response.status());
+        assertEquals(1024L, response.memoryKb());
+        assertNull(response.diagnostics());
     }
 
     @Test
@@ -106,6 +109,34 @@ class CodeExecutionServiceTest {
         assertEquals("", response.stderr());
         assertNull(response.exitCode());
         assertNull(response.executionMs());
+        assertEquals(ExecutionStatus.COMPLETED, response.status());
+        assertNull(response.memoryKb());
+        assertNull(response.diagnostics());
+    }
+
+    @Test
+    void execute_preservesFailureStatusMemoryAndDiagnostics() {
+        ProgrammingLanguage java = activeLanguage(1L, "Java", "21", ".java");
+        when(languageRepository.findById(1L)).thenReturn(Optional.of(java));
+        when(executionProvider.getProviderName()).thenReturn("stub-adapter");
+        when(executionProvider.execute(any())).thenReturn(new ExecutionResult(
+            "",
+            "Main.java:3: error: ';' expected\n",
+            1,
+            true,
+            18L,
+            2048L,
+            ExecutionStatus.COMPILATION_ERROR,
+            "javac exited with status 1"
+        ));
+
+        SubmissionRunResponse response = codeExecutionService.execute(
+            new SubmissionRunRequest("class Main {}", 1L, "")
+        );
+
+        assertEquals(ExecutionStatus.COMPILATION_ERROR, response.status());
+        assertEquals(2048L, response.memoryKb());
+        assertEquals("javac exited with status 1", response.diagnostics());
     }
 
     @Test

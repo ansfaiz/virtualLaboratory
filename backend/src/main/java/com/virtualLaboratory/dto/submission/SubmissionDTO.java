@@ -1,14 +1,16 @@
 package com.virtualLaboratory.dto.submission;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 
 public record SubmissionDTO(
     Long id,
     Long assignmentId,
     Long studentId,
     String studentName,
+    String studentEmail,
+    Integer assignmentMaxScore,
     String code,
-    LocalDateTime submitAt,
+    Instant submitAt,
     Integer marks,
     String feedback,
     String status,

@@ -36,7 +36,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 
@@ -146,7 +147,7 @@ class AssignmentReadLazyLoadingIntegrationTest {
             draftAssignment.setStarterCode("class Main {}");
             draftAssignment.setLanguage(language);
             draftAssignment.setTeacher(teacher);
-            draftAssignment.setDueDate(LocalDateTime.now().plusDays(7));
+            draftAssignment.setDueDate(Instant.now().plus(7, ChronoUnit.DAYS));
             draftAssignment.setMaxScore(100);
             draftAssignment.setStatus(Assignment.Status.DRAFT);
             draftAssignment.setSections(List.of(section1));
@@ -158,7 +159,7 @@ class AssignmentReadLazyLoadingIntegrationTest {
             publishedAssignment.setStarterCode("class Tree {}");
             publishedAssignment.setLanguage(language);
             publishedAssignment.setTeacher(teacher);
-            publishedAssignment.setDueDate(LocalDateTime.now().plusDays(14));
+            publishedAssignment.setDueDate(Instant.now().plus(14, ChronoUnit.DAYS));
             publishedAssignment.setMaxScore(150);
             publishedAssignment.setStatus(Assignment.Status.PUBLISHED);
             publishedAssignment.setSections(List.of(section1, section2));

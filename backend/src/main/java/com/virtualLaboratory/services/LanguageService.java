@@ -4,6 +4,7 @@ import com.virtualLaboratory.dto.language.LanguageCreateRequest;
 import com.virtualLaboratory.dto.language.LanguageDTO;
 import com.virtualLaboratory.dto.language.LanguageUpdateRequest;
 import com.virtualLaboratory.entities.codingLaboratoryEntities.ProgrammingLanguage;
+import com.virtualLaboratory.exception.ResourceNotFoundException;
 import com.virtualLaboratory.mapper.LanguageMapper;
 import com.virtualLaboratory.repository.AssignmentRepository;
 import com.virtualLaboratory.repository.ProgrammingLanguageRepository;
@@ -29,13 +30,15 @@ public class LanguageService {
         this.languageMapper = languageMapper;
     }
 
+    @Transactional(readOnly = true)
     public List<LanguageDTO> getAll() {
         return languageRepository.findAll().stream().map(languageMapper::toDto).collect(Collectors.toList());
     }
 
+    @Transactional(readOnly = true)
     public LanguageDTO getById(Long id) {
         return languageMapper.toDto(languageRepository.findById(id)
-            .orElseThrow(() -> new IllegalArgumentException("Language not found")));
+            .orElseThrow(() -> new ResourceNotFoundException("Language not found")));
     }
 
     @Transactional
@@ -47,13 +50,16 @@ public class LanguageService {
     @Transactional
     public LanguageDTO update(Long id, LanguageUpdateRequest request) {
         ProgrammingLanguage language = languageRepository.findById(id)
-            .orElseThrow(() -> new IllegalArgumentException("Language not found"));
+            .orElseThrow(() -> new ResourceNotFoundException("Language not found"));
         languageMapper.updateEntity(language, request);
         return languageMapper.toDto(languageRepository.save(language));
     }
 
     @Transactional
     public void delete(Long id) {
+        if (!languageRepository.existsById(id)) {
+            throw new ResourceNotFoundException("Language not found");
+        }
         if (!assignmentRepository.findByLanguageId(id).isEmpty()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Language is referenced by assignments");
         }

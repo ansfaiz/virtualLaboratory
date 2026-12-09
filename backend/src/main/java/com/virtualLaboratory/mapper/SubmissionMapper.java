@@ -12,6 +12,8 @@ public class SubmissionMapper {
             submission.getAssignment() != null ? submission.getAssignment().getId() : null,
             submission.getStudent() != null ? submission.getStudent().getId() : null,
             getStudentName(submission),
+            getStudentEmail(submission),
+            submission.getAssignment() != null ? submission.getAssignment().getMaxScore() : null,
             submission.getCode(),
             submission.getSubmitAt(),
             submission.getMarks(),
@@ -29,5 +31,12 @@ public class SubmissionMapper {
             return null;
         }
         return submission.getStudent().getUser().getFullName();
+    }
+
+    private String getStudentEmail(Submission submission) {
+        if (submission.getStudent() == null || submission.getStudent().getUser() == null) {
+            return null;
+        }
+        return submission.getStudent().getUser().getEmail();
     }
 }

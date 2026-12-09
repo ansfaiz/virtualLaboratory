@@ -11,6 +11,7 @@ export function useFetch(fetchFn, deps = []) {
   const [data, setData] = useState(undefined)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
+  const [errorStatus, setErrorStatus] = useState(null)
 
   // Store fetchFn in a ref so the execute callback stays stable while always
   // calling the latest version of fetchFn — avoids adding fetchFn to useCallback
@@ -21,6 +22,7 @@ export function useFetch(fetchFn, deps = []) {
   const execute = useCallback(async () => {
     setLoading(true)
     setError(null)
+    setErrorStatus(null)
     try {
       const result = await fetchFnRef.current()
       // Reliably detect a real Axios response: it always has a `config` key.
@@ -37,7 +39,8 @@ export function useFetch(fetchFn, deps = []) {
         setData(result)
       }
     } catch (err) {
-      setError(err?.response?.data?.message || err?.message || 'Something went wrong')
+      setErrorStatus(err?.response?.status ?? (err?.request ? 0 : null))
+      setError(err?.response?.data?.message || err?.response?.data?.error || err?.message || 'Something went wrong')
     } finally {
       setLoading(false)
     }
@@ -49,7 +52,7 @@ export function useFetch(fetchFn, deps = []) {
   const depsKey = JSON.stringify(deps)
   useEffect(() => { execute() }, [execute, depsKey])
 
-  return { data, loading, error, refetch: execute }
+  return { data, loading, error, errorStatus, refetch: execute }
 }
 
 // Mutation hook for POST/PUT/DELETE

@@ -7,15 +7,41 @@ export function AuthProvider({ children }) {
   const [user, setUser]       = useState(null)
   const [loading, setLoading] = useState(true)
 
-  // On mount: rehydrate session from localStorage.
+  // On mount: if a token exists, rehydrate and verify active session via /auth/me.
   useEffect(() => {
-    const stored = localStorage.getItem('vlab_user')
-    const token  = localStorage.getItem('vlab_token')
-    if (stored && token) {
-      try { setUser(JSON.parse(stored)) }
-      catch { localStorage.removeItem('vlab_user'); localStorage.removeItem('vlab_token') }
+    let active = true
+    const token = localStorage.getItem('vlab_token')
+    if (!token) {
+      localStorage.removeItem('vlab_user')
+      setUser(null)
+      setLoading(false)
+      return () => { active = false }
     }
-    setLoading(false)
+
+    authService.me()
+      .then((res) => {
+        if (!active) return
+        const freshUser = res?.data ?? res
+        if (freshUser) {
+          localStorage.setItem('vlab_user', JSON.stringify(freshUser))
+          setUser(freshUser)
+        } else {
+          localStorage.removeItem('vlab_token')
+          localStorage.removeItem('vlab_user')
+          setUser(null)
+        }
+      })
+      .catch(() => {
+        if (!active) return
+        localStorage.removeItem('vlab_token')
+        localStorage.removeItem('vlab_user')
+        setUser(null)
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+
+    return () => { active = false }
   }, [])
 
   // Once a user session is active, seed the live language catalog so
