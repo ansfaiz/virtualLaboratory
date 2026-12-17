@@ -12,8 +12,12 @@ import org.springframework.stereotype.Service;
 
 import java.security.Key;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.Date;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 @Service
 public class JwtService {
@@ -32,8 +36,23 @@ public class JwtService {
     }
 
     public String generateToken(UserDetails userDetails, int tokenVersion) {
+        Map<String, Object> claims = new HashMap<>();
+        claims.put("tv", tokenVersion);
+        if (userDetails instanceof VlsUserDetails vls) {
+            claims.put("uid", vls.getUserId());
+            if (vls.getCollegeId() != null) {
+                claims.put("cid", vls.getCollegeId());
+            }
+            if (vls.getBaseRole() != null) {
+                claims.put("role", vls.getBaseRole().name());
+            }
+            claims.put("coordDeptIds", List.copyOf(vls.getCoordinatorDepartmentIds()));
+        } else {
+            claims.put("coordDeptIds", List.of());
+        }
+
         return Jwts.builder()
-            .setClaims(Map.of("tv", tokenVersion))
+            .setClaims(claims)
             .setSubject(userDetails.getUsername())
             .setIssuedAt(new Date())
             .setExpiration(new Date(System.currentTimeMillis() + expirationMs))
@@ -46,11 +65,31 @@ public class JwtService {
     }
 
     public Integer extractTokenVersion(String token) {
-        Object claim = extractAllClaims(token).get("tv");
-        if (claim instanceof Number number) {
-            return number.intValue();
+        return extractIntegerClaim(token, "tv");
+    }
+
+    public Long extractUserId(String token) {
+        return extractLongClaim(token, "uid");
+    }
+
+    public Long extractCollegeId(String token) {
+        return extractLongClaim(token, "cid");
+    }
+
+    public String extractRole(String token) {
+        Object claim = extractAllClaims(token).get("role");
+        return claim != null ? claim.toString() : null;
+    }
+
+    public List<Long> extractCoordinatorDepartmentIds(String token) {
+        Object claim = extractAllClaims(token).get("coordDeptIds");
+        if (claim instanceof Collection<?> col) {
+            return col.stream()
+                .filter(Number.class::isInstance)
+                .map(n -> ((Number) n).longValue())
+                .toList();
         }
-        return null;
+        return List.of();
     }
 
     public Instant extractExpiration(String token) {
@@ -62,19 +101,51 @@ public class JwtService {
     }
 
     public boolean isTokenValid(String token, UserDetails userDetails) {
-        String username = extractUsername(token);
-        if (!username.equals(userDetails.getUsername()) || isTokenExpired(token)) {
+        Claims claims = extractAllClaims(token);
+        String username = claims.getSubject();
+        if (username == null || !username.equalsIgnoreCase(userDetails.getUsername())
+            || claims.getExpiration().before(new Date())) {
             return false;
         }
         if (userDetails instanceof VlsUserDetails vls) {
-            Integer tokenVersion = extractTokenVersion(token);
-            return tokenVersion != null && tokenVersion == vls.getTokenVersion();
+            if (!vls.isEnabled()) {
+                return false;
+            }
+            Integer tokenVersion = asInteger(claims.get("tv"));
+            if (tokenVersion == null || tokenVersion != vls.getTokenVersion()) {
+                return false;
+            }
+            Long claimCollegeId = asLong(claims.get("cid"));
+            if (!Objects.equals(claimCollegeId, vls.getCollegeId())) {
+                return false;
+            }
+            Long claimUserId = asLong(claims.get("uid"));
+            if (claimUserId != null && !Objects.equals(claimUserId, vls.getUserId())) {
+                return false;
+            }
+            Object claimRole = claims.get("role");
+            if (claimRole != null && vls.getBaseRole() != null
+                && !claimRole.toString().equals(vls.getBaseRole().name())) {
+                return false;
+            }
         }
         return true;
     }
 
-    private boolean isTokenExpired(String token) {
-        return extractAllClaims(token).getExpiration().before(new Date());
+    private Integer extractIntegerClaim(String token, String name) {
+        return asInteger(extractAllClaims(token).get(name));
+    }
+
+    private Long extractLongClaim(String token, String name) {
+        return asLong(extractAllClaims(token).get(name));
+    }
+
+    private Integer asInteger(Object claim) {
+        return claim instanceof Number number ? number.intValue() : null;
+    }
+
+    private Long asLong(Object claim) {
+        return claim instanceof Number number ? number.longValue() : null;
     }
 
     private Claims extractAllClaims(String token) {

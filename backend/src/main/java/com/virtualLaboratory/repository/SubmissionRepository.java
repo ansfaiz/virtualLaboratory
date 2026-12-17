@@ -12,28 +12,51 @@ import java.util.List;
 import java.util.Optional;
 
 public interface SubmissionRepository extends JpaRepository<Submission, Long> {
-    List<Submission> findByAssignmentId(Long assignmentId);
-    List<Submission> findByStudentId(Long studentId);
-    boolean existsByStudentId(Long studentId);
-    List<Submission> findByAssignmentTeacherId(Long teacherId);
-    List<Submission> findByAssignmentIdAndStatus(Long assignmentId, Submission.Status status);
-    Optional<Submission> findFirstByAssignmentIdAndStudentIdOrderByIdDesc(Long assignmentId, Long studentId);
-    List<Submission> findAllByAssignmentIdAndStudentIdOrderByIdDesc(Long assignmentId, Long studentId);
-    boolean existsByAssignmentIdAndStatusAndMarksGreaterThan(
+
+    Optional<Submission> findByIdAndCollegeId(Long id, Long collegeId);
+
+    List<Submission> findByAssignmentIdAndCollegeId(Long assignmentId, Long collegeId);
+
+    List<Submission> findByStudentIdAndCollegeId(Long studentId, Long collegeId);
+
+    boolean existsByStudentIdAndCollegeId(Long studentId, Long collegeId);
+
+    boolean existsByAssignmentIdAndCollegeId(Long assignmentId, Long collegeId);
+
+    List<Submission> findByAssignmentTeacherIdAndCollegeId(Long teacherId, Long collegeId);
+
+    Optional<Submission> findFirstByAssignmentIdAndStudentIdAndCollegeIdOrderByIdDesc(
         Long assignmentId,
+        Long studentId,
+        Long collegeId
+    );
+
+    List<Submission> findAllByAssignmentIdAndStudentIdAndCollegeIdOrderByIdDesc(
+        Long assignmentId,
+        Long studentId,
+        Long collegeId
+    );
+
+    boolean existsByAssignmentIdAndCollegeIdAndStatusAndMarksGreaterThan(
+        Long assignmentId,
+        Long collegeId,
         Submission.Status status,
         Integer marks
     );
+
+    long countByCollegeId(Long collegeId);
 
     @Query("""
         SELECT s FROM Submission s
         JOIN FETCH s.assignment a
         LEFT JOIN FETCH a.language
         JOIN FETCH s.student st
-        WHERE a.id IN :assignmentIds
+        WHERE s.college.id = :collegeId
+          AND a.id IN :assignmentIds
           AND st.section.id = :sectionId
         """)
-    List<Submission> findByAssignmentIdInAndStudentSectionId(
+    List<Submission> findByAssignmentIdInAndStudentSectionIdAndCollegeId(
+        @Param("collegeId") Long collegeId,
         @Param("assignmentIds") Collection<Long> assignmentIds,
         @Param("sectionId") Long sectionId
     );
@@ -44,12 +67,14 @@ public interface SubmissionRepository extends JpaRepository<Submission, Long> {
         LEFT JOIN a.teacher t
         LEFT JOIN s.student st
         LEFT JOIN st.section sec
-        WHERE (:teacherId IS NULL OR t.id = :teacherId)
+        WHERE s.college.id = :collegeId
+          AND (:teacherId IS NULL OR t.id = :teacherId)
           AND (:assignmentId IS NULL OR a.id = :assignmentId)
           AND (:status IS NULL OR s.status = :status)
           AND (:sectionId IS NULL OR sec.id = :sectionId)
         """)
-    Page<Submission> findFiltered(
+    Page<Submission> findFilteredByCollegeId(
+        @Param("collegeId") Long collegeId,
         @Param("teacherId") Long teacherId,
         @Param("assignmentId") Long assignmentId,
         @Param("status") Submission.Status status,

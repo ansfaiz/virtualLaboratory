@@ -9,16 +9,28 @@ import org.springframework.data.repository.query.Param;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 
 public interface SectionRepository extends JpaRepository<Section, Long> {
-    List<Section> findByBatchId(Long batchId);
-    List<Section> findByTeacherId(Long teacherId);
-    List<Section> findByBatchIdAndTeacherId(Long batchId, Long teacherId);
-    Page<Section> findByBatchId(Long batchId, Pageable pageable);
-    Page<Section> findByTeacherId(Long teacherId, Pageable pageable);
-    Page<Section> findByBatchIdAndTeacherId(Long batchId, Long teacherId, Pageable pageable);
-    boolean existsByTeacherId(Long teacherId);
 
-    @Query("SELECT s.batch.id, s.id FROM Section s WHERE s.batch.id IN :batchIds")
-    List<Object[]> findSectionIdsByBatchIds(@Param("batchIds") Collection<Long> batchIds);
+    Optional<Section> findByIdAndCollegeId(Long id, Long collegeId);
+
+    List<Section> findByIdInAndCollegeId(Collection<Long> ids, Long collegeId);
+
+    Page<Section> findByCollegeId(Long collegeId, Pageable pageable);
+
+    Page<Section> findByCollegeIdAndBatchId(Long collegeId, Long batchId, Pageable pageable);
+
+    Page<Section> findByCollegeIdAndTeacherId(Long collegeId, Long teacherId, Pageable pageable);
+
+    Page<Section> findByCollegeIdAndBatchIdAndTeacherId(Long collegeId, Long batchId, Long teacherId, Pageable pageable);
+
+    boolean existsByTeacherIdAndCollegeId(Long teacherId, Long collegeId);
+
+    boolean existsByBatchIdAndCollegeId(Long batchId, Long collegeId);
+
+    @Query("SELECT s.batch.id, s.id FROM Section s WHERE s.college.id = :collegeId AND s.batch.id IN :batchIds")
+    List<Object[]> findSectionIdsByBatchIdsAndCollegeId(@Param("collegeId") Long collegeId, @Param("batchIds") Collection<Long> batchIds);
+
+    long countByCollegeId(Long collegeId);
 }

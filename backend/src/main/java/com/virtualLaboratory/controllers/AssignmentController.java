@@ -13,7 +13,15 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
@@ -28,12 +36,9 @@ public class AssignmentController {
         this.submissionService = submissionService;
     }
 
-    /**
-     * TEACHER: returns only their own assignments.
-     * ADMIN: returns all assignments (handled inside AssignmentService.getTeacherAssignments).
-     */
+    /** TEACHER-only (college-scoped): returns only the teacher's own assignments. */
     @GetMapping
-    @PreAuthorize("hasAnyRole('ADMIN','TEACHER')")
+    @PreAuthorize("hasRole('TEACHER')")
     public ResponseEntity<Page<AssignmentDTO>> getAssignments(
         @RequestParam(required = false) String status,
         @RequestParam(required = false) Long sectionId,
@@ -49,65 +54,56 @@ public class AssignmentController {
     }
 
     /**
-     * ADMIN/TEACHER: any assignment (service enforces ownership for TEACHER).
-     * STUDENT: only published assignments in their section (service enforces this).
+     * TEACHER: own assignment in college.
+     * STUDENT: published assignment in their college section.
      */
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN','TEACHER','STUDENT')")
+    @PreAuthorize("hasAnyRole('TEACHER','STUDENT')")
     public ResponseEntity<AssignmentDTO> getAssignment(@PathVariable Long id) {
         return ResponseEntity.ok(assignmentService.getById(id));
     }
 
-    /** Service enforces: TEACHER may only update their own assignments. ADMIN may update any. */
     @PutMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN','TEACHER')")
+    @PreAuthorize("hasRole('TEACHER')")
     public ResponseEntity<AssignmentDTO> updateAssignment(@PathVariable Long id, @Valid @RequestBody AssignmentUpdateRequest request) {
         return ResponseEntity.ok(assignmentService.update(id, request));
     }
 
-    /** Service enforces: TEACHER may only delete their own assignments. ADMIN may delete any. */
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN','TEACHER')")
+    @PreAuthorize("hasRole('TEACHER')")
     public ResponseEntity<Void> deleteAssignment(@PathVariable Long id) {
         assignmentService.delete(id);
         return ResponseEntity.noContent().build();
     }
 
-    /** Service enforces: TEACHER may only publish their own assignments. ADMIN may publish any. */
     @PutMapping("/{id}/publish")
-    @PreAuthorize("hasAnyRole('ADMIN','TEACHER')")
+    @PreAuthorize("hasRole('TEACHER')")
     public ResponseEntity<AssignmentDTO> publishAssignment(@PathVariable Long id) {
         return ResponseEntity.ok(assignmentService.publish(id));
     }
 
-    /** STUDENT only — returns published assignments for the student's own section. */
     @GetMapping("/student")
     @PreAuthorize("hasRole('STUDENT')")
     public ResponseEntity<List<AssignmentWithStatusDTO>> getStudentAssignments() {
         return ResponseEntity.ok(assignmentService.getStudentAssignments());
     }
 
-    /** Service enforces ownership for TEACHER. ADMIN may assign any section to any assignment. */
     @PostMapping("/{id}/sections/{sectionId}")
-    @PreAuthorize("hasAnyRole('ADMIN','TEACHER')")
+    @PreAuthorize("hasRole('TEACHER')")
     public ResponseEntity<Void> assignSection(@PathVariable Long id, @PathVariable Long sectionId) {
         assignmentService.assignSection(id, sectionId);
         return ResponseEntity.noContent().build();
     }
 
     @DeleteMapping("/{id}/sections/{sectionId}")
-    @PreAuthorize("hasAnyRole('ADMIN','TEACHER')")
+    @PreAuthorize("hasRole('TEACHER')")
     public ResponseEntity<Void> unassignSection(@PathVariable Long id, @PathVariable Long sectionId) {
         assignmentService.unassignSection(id, sectionId);
         return ResponseEntity.noContent().build();
     }
 
-    /**
-     * ADMIN/TEACHER can list all submissions for an assignment (service enforces ownership for TEACHER).
-     * STUDENT gets only their own submission.
-     */
     @GetMapping("/{id}/submissions")
-    @PreAuthorize("hasAnyRole('ADMIN','TEACHER','STUDENT')")
+    @PreAuthorize("hasAnyRole('TEACHER','STUDENT')")
     public ResponseEntity<List<SubmissionDTO>> getAssignmentSubmissions(@PathVariable Long id) {
         return ResponseEntity.ok(submissionService.getAssignmentSubmissions(id));
     }

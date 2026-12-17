@@ -4,15 +4,19 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.virtualLaboratory.dto.assignment.AssignmentDTO;
 import com.virtualLaboratory.dto.assignment.AssignmentWithStatusDTO;
+import com.virtualLaboratory.entities.College;
 import com.virtualLaboratory.entities.User;
 import com.virtualLaboratory.entities.academicStructureEntities.Batch;
 import com.virtualLaboratory.entities.academicStructureEntities.Section;
 import com.virtualLaboratory.entities.academics.Student;
 import com.virtualLaboratory.entities.academics.Teacher;
 import com.virtualLaboratory.entities.codingLaboratoryEntities.Assignment;
+import com.virtualLaboratory.entities.codingLaboratoryEntities.AssignmentSection;
 import com.virtualLaboratory.entities.codingLaboratoryEntities.ProgrammingLanguage;
 import com.virtualLaboratory.repository.AssignmentRepository;
+import com.virtualLaboratory.repository.AssignmentSectionRepository;
 import com.virtualLaboratory.repository.BatchRepository;
+import com.virtualLaboratory.repository.CollegeRepository;
 import com.virtualLaboratory.repository.ProgrammingLanguageRepository;
 import com.virtualLaboratory.repository.SectionRepository;
 import com.virtualLaboratory.repository.StudentRepository;
@@ -37,6 +41,7 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
@@ -50,10 +55,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/**
- * Deliberately does NOT use @Transactional at class/test level so that
- * spring.jpa.open-in-view=false is exercised faithfully across HTTP and service calls.
- */
 @SpringBootTest
 @AutoConfigureMockMvc
 class AssignmentReadLazyLoadingIntegrationTest {
@@ -64,15 +65,19 @@ class AssignmentReadLazyLoadingIntegrationTest {
     @Autowired private ObjectMapper objectMapper;
     @Autowired private AssignmentService assignmentService;
     @Autowired private UserRepository userRepository;
+    @Autowired private CollegeRepository collegeRepository;
     @Autowired private TeacherRepository teacherRepository;
     @Autowired private StudentRepository studentRepository;
     @Autowired private BatchRepository batchRepository;
     @Autowired private SectionRepository sectionRepository;
     @Autowired private ProgrammingLanguageRepository languageRepository;
     @Autowired private AssignmentRepository assignmentRepository;
+    @Autowired private AssignmentSectionRepository assignmentSectionRepository;
     @Autowired private PasswordEncoder passwordEncoder;
     @Autowired private TransactionTemplate transactionTemplate;
 
+    private User gaUser;
+    private College college;
     private User teacherUser;
     private User studentUser;
     private Teacher teacher;
@@ -89,47 +94,70 @@ class AssignmentReadLazyLoadingIntegrationTest {
     @BeforeEach
     void setUp() throws Exception {
         transactionTemplate.executeWithoutResult(status -> {
+            gaUser = new User();
+            gaUser.setEmail("lazy.ga@test.com");
+            gaUser.setFullName("Lazy GA");
+            gaUser.setPassword(passwordEncoder.encode(PASSWORD));
+            gaUser.setRole(User.Role.GLOBAL_ADMIN);
+            gaUser.setAccountStatus(User.AccountStatus.ACTIVE);
+            gaUser = userRepository.save(gaUser);
+
+            college = new College();
+            college.setName("Lazy College");
+            college.setCode("LAZY-1");
+            college.setOfficialEmail("lazy@college.edu");
+            college.setStatus(College.Status.ACTIVE);
+            college.setApprovedBy(gaUser);
+            college.setApprovedAt(Instant.now());
+            college = collegeRepository.save(college);
+
             teacherUser = new User();
+            teacherUser.setCollege(college);
             teacherUser.setEmail("lazy.teacher@test.com");
-            teacherUser.setUsername("lazy_teacher");
             teacherUser.setFullName("Lazy Teacher");
             teacherUser.setPassword(passwordEncoder.encode(PASSWORD));
             teacherUser.setRole(User.Role.TEACHER);
-            teacherUser.setActive(true);
+            teacherUser.setAccountStatus(User.AccountStatus.ACTIVE);
             teacherUser = userRepository.save(teacherUser);
 
             teacher = new Teacher();
             teacher.setUser(teacherUser);
+            teacher.setCollege(college);
             teacher = teacherRepository.save(teacher);
 
             batch = new Batch();
+            batch.setCollege(college);
             batch.setName("Lazy-Batch-2026");
             batch.setYear(2026);
+            batch.setStartDate(LocalDate.of(2026, 1, 1));
             batch = batchRepository.save(batch);
 
             section1 = new Section();
+            section1.setCollege(college);
             section1.setName("Sec-1");
             section1.setBatch(batch);
             section1.setTeacher(teacher);
             section1 = sectionRepository.save(section1);
 
             section2 = new Section();
+            section2.setCollege(college);
             section2.setName("Sec-2");
             section2.setBatch(batch);
             section2.setTeacher(teacher);
             section2 = sectionRepository.save(section2);
 
             studentUser = new User();
+            studentUser.setCollege(college);
             studentUser.setEmail("lazy.student@test.com");
-            studentUser.setUsername("lazy_student");
             studentUser.setFullName("Lazy Student");
             studentUser.setPassword(passwordEncoder.encode(PASSWORD));
             studentUser.setRole(User.Role.STUDENT);
-            studentUser.setActive(true);
+            studentUser.setAccountStatus(User.AccountStatus.ACTIVE);
             studentUser = userRepository.save(studentUser);
 
             student = new Student();
             student.setUser(studentUser);
+            student.setCollege(college);
             student.setBatch(batch);
             student.setSection(section1);
             student = studentRepository.save(student);
@@ -142,6 +170,7 @@ class AssignmentReadLazyLoadingIntegrationTest {
             language = languageRepository.save(language);
 
             draftAssignment = new Assignment();
+            draftAssignment.setCollege(college);
             draftAssignment.setTitle("Draft Linked List");
             draftAssignment.setDescription("Draft problem description");
             draftAssignment.setStarterCode("class Main {}");
@@ -150,10 +179,11 @@ class AssignmentReadLazyLoadingIntegrationTest {
             draftAssignment.setDueDate(Instant.now().plus(7, ChronoUnit.DAYS));
             draftAssignment.setMaxScore(100);
             draftAssignment.setStatus(Assignment.Status.DRAFT);
-            draftAssignment.setSections(List.of(section1));
             draftAssignment = assignmentRepository.save(draftAssignment);
+            saveLink(draftAssignment, section1);
 
             publishedAssignment = new Assignment();
+            publishedAssignment.setCollege(college);
             publishedAssignment.setTitle("Published Binary Tree");
             publishedAssignment.setDescription("Published problem description");
             publishedAssignment.setStarterCode("class Tree {}");
@@ -162,48 +192,39 @@ class AssignmentReadLazyLoadingIntegrationTest {
             publishedAssignment.setDueDate(Instant.now().plus(14, ChronoUnit.DAYS));
             publishedAssignment.setMaxScore(150);
             publishedAssignment.setStatus(Assignment.Status.PUBLISHED);
-            publishedAssignment.setSections(List.of(section1, section2));
             publishedAssignment = assignmentRepository.save(publishedAssignment);
+            saveLink(publishedAssignment, section1);
+            saveLink(publishedAssignment, section2);
         });
 
         teacherToken = obtainToken("lazy.teacher@test.com");
         studentToken = obtainToken("lazy.student@test.com");
     }
 
+    private void saveLink(Assignment a, Section s) {
+        AssignmentSection link = new AssignmentSection();
+        link.setCollege(college);
+        link.setAssignment(a);
+        link.setSection(s);
+        assignmentSectionRepository.save(link);
+    }
+
     @AfterEach
     void tearDown() {
         SecurityContextHolder.clearContext();
         transactionTemplate.executeWithoutResult(status -> {
-            if (draftAssignment != null) {
-                assignmentRepository.deleteById(draftAssignment.getId());
-            }
-            if (publishedAssignment != null) {
-                assignmentRepository.deleteById(publishedAssignment.getId());
-            }
-            if (student != null) {
-                studentRepository.deleteById(student.getId());
-            }
-            if (section1 != null) {
-                sectionRepository.deleteById(section1.getId());
-            }
-            if (section2 != null) {
-                sectionRepository.deleteById(section2.getId());
-            }
-            if (batch != null) {
-                batchRepository.deleteById(batch.getId());
-            }
-            if (teacher != null) {
-                teacherRepository.deleteById(teacher.getId());
-            }
-            if (language != null) {
-                languageRepository.deleteById(language.getId());
-            }
-            if (studentUser != null) {
-                userRepository.deleteById(studentUser.getId());
-            }
-            if (teacherUser != null) {
-                userRepository.deleteById(teacherUser.getId());
-            }
+            assignmentSectionRepository.deleteAll();
+            assignmentRepository.deleteAll();
+            studentRepository.deleteAll();
+            sectionRepository.deleteAll();
+            batchRepository.deleteAll();
+            teacherRepository.deleteAll();
+            languageRepository.deleteAll();
+            userRepository.findAll().stream()
+                .filter(u -> u.getCollege() != null)
+                .forEach(userRepository::delete);
+            collegeRepository.deleteAll();
+            userRepository.deleteAll();
         });
     }
 

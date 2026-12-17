@@ -12,6 +12,7 @@ public class SectionMapper {
     public SectionDTO toDto(Section section, List<UserDTO> studentDtos) {
         return new SectionDTO(
             section.getId(),
+            section.getCollege() != null ? section.getCollege().getId() : null,
             section.getName(),
             section.getBatch() != null ? section.getBatch().getId() : null,
             section.getTeacher() != null ? section.getTeacher().getId() : null,

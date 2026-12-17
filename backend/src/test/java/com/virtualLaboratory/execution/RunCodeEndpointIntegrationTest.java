@@ -1,10 +1,12 @@
 package com.virtualLaboratory.execution;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.virtualLaboratory.entities.College;
 import com.virtualLaboratory.entities.User;
 import com.virtualLaboratory.entities.academics.Student;
 import com.virtualLaboratory.entities.academics.Teacher;
 import com.virtualLaboratory.entities.codingLaboratoryEntities.ProgrammingLanguage;
+import com.virtualLaboratory.repository.CollegeRepository;
 import com.virtualLaboratory.repository.ProgrammingLanguageRepository;
 import com.virtualLaboratory.repository.StudentRepository;
 import com.virtualLaboratory.repository.SubmissionRepository;
@@ -21,6 +23,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -36,6 +39,7 @@ class RunCodeEndpointIntegrationTest {
     @Autowired MockMvc mockMvc;
     @Autowired ObjectMapper objectMapper;
     @Autowired UserRepository userRepository;
+    @Autowired CollegeRepository collegeRepository;
     @Autowired StudentRepository studentRepository;
     @Autowired TeacherRepository teacherRepository;
     @Autowired ProgrammingLanguageRepository languageRepository;
@@ -51,30 +55,49 @@ class RunCodeEndpointIntegrationTest {
 
     @BeforeEach
     void setUp() throws Exception {
+        User ga = new User();
+        ga.setEmail("exec.ga@test.com");
+        ga.setFullName("Exec GA");
+        ga.setPassword(passwordEncoder.encode(PASSWORD));
+        ga.setRole(User.Role.GLOBAL_ADMIN);
+        ga.setAccountStatus(User.AccountStatus.ACTIVE);
+        ga = userRepository.save(ga);
+
+        College college = new College();
+        college.setName("Exec College");
+        college.setCode("EXEC-1");
+        college.setOfficialEmail("exec@college.edu");
+        college.setStatus(College.Status.ACTIVE);
+        college.setApprovedBy(ga);
+        college.setApprovedAt(Instant.now());
+        college = collegeRepository.save(college);
+
         User studentUser = new User();
+        studentUser.setCollege(college);
         studentUser.setEmail("exec.student@test.com");
-        studentUser.setUsername("exec.student@test.com");
         studentUser.setFullName("Exec Student");
         studentUser.setPassword(passwordEncoder.encode(PASSWORD));
         studentUser.setRole(User.Role.STUDENT);
-        studentUser.setActive(true);
+        studentUser.setAccountStatus(User.AccountStatus.ACTIVE);
         userRepository.save(studentUser);
 
         Student student = new Student();
         student.setUser(studentUser);
+        student.setCollege(college);
         studentRepository.save(student);
 
         User teacherUser = new User();
+        teacherUser.setCollege(college);
         teacherUser.setEmail("exec.teacher@test.com");
-        teacherUser.setUsername("exec.teacher@test.com");
         teacherUser.setFullName("Exec Teacher");
         teacherUser.setPassword(passwordEncoder.encode(PASSWORD));
         teacherUser.setRole(User.Role.TEACHER);
-        teacherUser.setActive(true);
+        teacherUser.setAccountStatus(User.AccountStatus.ACTIVE);
         userRepository.save(teacherUser);
 
         Teacher teacher = new Teacher();
         teacher.setUser(teacherUser);
+        teacher.setCollege(college);
         teacherRepository.save(teacher);
 
         activeLanguage = new ProgrammingLanguage();

@@ -17,23 +17,61 @@ export const truncate = (str, n = 50) =>
 export const getInitials = (name = '') =>
   name.split(' ').map(p => p[0]).join('').toUpperCase().slice(0, 2)
 
-// Role colors
+// Standardized Role helpers
+export const ROLE_LABELS = {
+  GLOBAL_ADMIN: 'Global Admin',
+  DEAN:         'College Dean',
+  TEACHER:      'Instructor',
+  STUDENT:      'Student',
+}
+
 export const roleColor = {
-  ADMIN:       'bg-walnut-100 text-walnut-700 border border-walnut-200',
-  TEACHER:     'bg-amber-100 text-amber-700 border border-amber-200',
-  STUDENT:     'bg-sage-100 text-sage-700 border border-sage-200',
-  Coordinator: 'bg-[#F1EBDD] text-[#40352B] border border-[#E5DCCB]',
-  Deen:        'bg-rose-100 text-rose-700 border border-rose-200',
+  GLOBAL_ADMIN: 'bg-walnut-100 text-walnut-700 border border-walnut-200',
+  DEAN:         'bg-rose-100 text-rose-700 border border-rose-200',
+  COORDINATOR:  'bg-[#F1EBDD] text-[#40352B] border border-[#E5DCCB]',
+  TEACHER:      'bg-amber-100 text-amber-700 border border-amber-200',
+  STUDENT:      'bg-sage-100 text-sage-700 border border-sage-200',
+}
+
+export function hasCoordinatorAuthority(user) {
+  return Boolean(
+    user &&
+    Array.isArray(user.coordinatorDepartmentIds) &&
+    user.coordinatorDepartmentIds.length > 0
+  )
+}
+
+export function getRoleHomePath(user) {
+  switch (user?.role) {
+    case 'GLOBAL_ADMIN':
+      return '/global-admin'
+    case 'DEAN':
+      return '/dean'
+    case 'TEACHER':
+      return '/teacher'
+    case 'STUDENT':
+      return '/student'
+    default:
+      return '/login'
+  }
 }
 
 // Status colors
 export const statusColor = {
-  PENDING:   'bg-amber-100 text-amber-700 border border-amber-200',
-  SUBMITTED: 'bg-walnut-100 text-walnut-700 border border-walnut-200',
-  GRADED:    'bg-sage-100 text-sage-700 border border-sage-200',
-  OVERDUE:   'bg-rose-100 text-rose-700 border border-rose-200',
-  PUBLISHED: 'bg-sage-100 text-sage-700 border border-sage-200',
-  DRAFT:     'bg-[#F1EBDD] text-[#817568] border border-[#E5DCCB]',
+  PENDING:          'bg-amber-100 text-amber-700 border border-amber-200',
+  PENDING_APPROVAL: 'bg-amber-100 text-amber-700 border border-amber-200',
+  APPROVED:         'bg-sage-100 text-sage-700 border border-sage-200',
+  ACTIVE:           'bg-sage-100 text-sage-700 border border-sage-200',
+  SUSPENDED:        'bg-rose-100 text-rose-700 border border-rose-200',
+  REJECTED:         'bg-rose-100 text-rose-700 border border-rose-200',
+  INACTIVE:         'bg-[#F1EBDD] text-[#817568] border border-[#E5DCCB]',
+  EXPIRED:          'bg-[#F1EBDD] text-[#817568] border border-[#E5DCCB]',
+  CANCELLED:        'bg-[#F1EBDD] text-[#817568] border border-[#E5DCCB]',
+  SUBMITTED:        'bg-walnut-100 text-walnut-700 border border-walnut-200',
+  GRADED:           'bg-sage-100 text-sage-700 border border-sage-200',
+  OVERDUE:          'bg-rose-100 text-rose-700 border border-rose-200',
+  PUBLISHED:        'bg-sage-100 text-sage-700 border border-sage-200',
+  DRAFT:            'bg-[#F1EBDD] text-[#817568] border border-[#E5DCCB]',
 }
 
 // Language icon map (for display)

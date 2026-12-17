@@ -5,6 +5,7 @@ import java.util.List;
 
 public record AssignmentWithStatusDTO(
     Long id,
+    Long collegeId,
     String title,
     String description,
     String starterCode,

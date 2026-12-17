@@ -1,7 +1,6 @@
 import axios from 'axios'
 
 // Requests go to /api which Vite proxies to http://localhost:8080/api
-// This avoids CORS — browser sees same-origin requests only
 const BASE_URL = import.meta.env.VITE_API_URL || '/api'
 
 const apiClient = axios.create({
@@ -24,15 +23,19 @@ apiClient.interceptors.request.use(
   (error) => Promise.reject(error)
 )
 
-// Endpoints that are Permit All — a 401 here should NOT trigger a session
-// logout redirect (e.g. wrong password on login, or unauthenticated signup)
-// Only POST /auth/login, POST /auth/logout, and POST /users (or /users/) are public.
+// Public Permit-All endpoints where a 401 should NOT trigger a session logout redirect
 function isPublicAuthRequest(config) {
   const method = (config?.method || 'get').toUpperCase()
   const rawUrl = (config?.url || '').split('?')[0]
   const path = rawUrl.startsWith('/api/') ? rawUrl.slice(4) : rawUrl
+  if (method === 'GET') {
+    return path === '/colleges/approved' || path === '/colleges/approved/'
+  }
   if (method !== 'POST') return false
-  return path === '/auth/login' || path === '/auth/logout' || path === '/users' || path === '/users/'
+  return path === '/auth/login'
+    || path === '/auth/logout'
+    || path === '/colleges/register'
+    || path === '/colleges/register/'
 }
 
 // Response interceptor — redirect to /login on 401 for protected routes only

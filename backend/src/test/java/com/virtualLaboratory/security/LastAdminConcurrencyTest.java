@@ -2,6 +2,7 @@ package com.virtualLaboratory.security;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.virtualLaboratory.entities.User;
+import com.virtualLaboratory.repository.EmailReservationRepository;
 import com.virtualLaboratory.repository.UserRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -28,8 +29,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Verifies that concurrent requests cannot deactivate, demote, or delete
- * the last remaining active ADMIN account.
+ * Verifies that concurrent requests cannot deactivate the last remaining active GLOBAL_ADMIN account.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -38,19 +38,21 @@ class LastAdminConcurrencyTest {
     @Autowired MockMvc mockMvc;
     @Autowired ObjectMapper objectMapper;
     @Autowired UserRepository userRepository;
+    @Autowired EmailReservationRepository emailReservationRepository;
     @Autowired PasswordEncoder passwordEncoder;
 
     private static final String PASSWORD = "Password123";
 
     @AfterEach
     void tearDown() {
+        emailReservationRepository.deleteAll();
         userRepository.deleteAll();
     }
 
     @Test
-    void concurrentDeactivationOfLastTwoAdmins_leavesAtLeastOneActiveAdmin() throws Exception {
-        User admin1 = saveAdmin("conc.admin1@test.com", "Admin One");
-        User admin2 = saveAdmin("conc.admin2@test.com", "Admin Two");
+    void concurrentDeactivationOfLastTwoGlobalAdmins_leavesAtLeastOneActiveGlobalAdmin() throws Exception {
+        User admin1 = saveGlobalAdmin("conc.admin1@test.com", "Global Admin One");
+        User admin2 = saveGlobalAdmin("conc.admin2@test.com", "Global Admin Two");
 
         String token1 = obtainToken("conc.admin1@test.com");
         String token2 = obtainToken("conc.admin2@test.com");
@@ -59,11 +61,10 @@ class LastAdminConcurrencyTest {
         CountDownLatch ready = new CountDownLatch(2);
         CountDownLatch start = new CountDownLatch(1);
 
-        // admin1 tries to deactivate admin2 while admin2 simultaneously tries to deactivate admin1
         Future<Integer> status1 = pool.submit(() -> {
             ready.countDown();
             start.await(5, TimeUnit.SECONDS);
-            return mockMvc.perform(put("/api/users/" + admin2.getId() + "/status")
+            return mockMvc.perform(put("/api/admin/global-admins/" + admin2.getId() + "/status")
                     .header("Authorization", "Bearer " + token1)
                     .contentType(MediaType.APPLICATION_JSON)
                     .content("{\"active\":false}"))
@@ -73,7 +74,7 @@ class LastAdminConcurrencyTest {
         Future<Integer> status2 = pool.submit(() -> {
             ready.countDown();
             start.await(5, TimeUnit.SECONDS);
-            return mockMvc.perform(put("/api/users/" + admin1.getId() + "/status")
+            return mockMvc.perform(put("/api/admin/global-admins/" + admin1.getId() + "/status")
                     .header("Authorization", "Bearer " + token2)
                     .contentType(MediaType.APPLICATION_JSON)
                     .content("{\"active\":false}"))
@@ -92,17 +93,19 @@ class LastAdminConcurrencyTest {
             "Exactly one concurrent deactivation should succeed, got statuses: " + outcomes);
         assertEquals(1, outcomes.stream().filter(s -> s == 409).count(),
             "The second concurrent deactivation should fail with 409 Conflict, got statuses: " + outcomes);
-        assertEquals(1, userRepository.countByRoleAndActiveTrue(User.Role.ADMIN));
+        assertEquals(1, userRepository.countByRoleAndAccountStatus(
+            User.Role.GLOBAL_ADMIN, User.AccountStatus.ACTIVE));
     }
 
-    private User saveAdmin(String email, String name) {
+    private User saveGlobalAdmin(String email, String name) {
         User u = new User();
+        u.setCollege(null);
         u.setEmail(email);
-        u.setUsername(email);
         u.setFullName(name);
         u.setPassword(passwordEncoder.encode(PASSWORD));
-        u.setRole(User.Role.ADMIN);
-        u.setActive(true);
+        u.setRole(User.Role.GLOBAL_ADMIN);
+        u.setAccountStatus(User.AccountStatus.ACTIVE);
+        u.setTokenVersion(0);
         return userRepository.save(u);
     }
 

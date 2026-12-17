@@ -3,6 +3,7 @@ package com.virtualLaboratory.mapper;
 import com.virtualLaboratory.dto.batch.BatchCreateRequest;
 import com.virtualLaboratory.dto.batch.BatchDTO;
 import com.virtualLaboratory.dto.batch.BatchUpdateRequest;
+import com.virtualLaboratory.entities.College;
 import com.virtualLaboratory.entities.academicStructureEntities.Batch;
 import com.virtualLaboratory.entities.academicStructureEntities.Section;
 import org.springframework.stereotype.Component;
@@ -13,9 +14,10 @@ import java.util.stream.Collectors;
 
 @Component
 public class BatchMapper {
-    public Batch toEntity(BatchCreateRequest request) {
+    public Batch toEntity(BatchCreateRequest request, College college) {
         Batch batch = new Batch();
-        batch.setName(request.name());
+        batch.setCollege(college);
+        batch.setName(request.name().trim());
         batch.setYear(request.year());
         batch.setStartDate(request.startDate());
         return batch;
@@ -23,7 +25,7 @@ public class BatchMapper {
 
     public void updateEntity(Batch batch, BatchUpdateRequest request) {
         if (request.name() != null) {
-            batch.setName(request.name());
+            batch.setName(request.name().trim());
         }
         if (request.year() != null) {
             batch.setYear(request.year());
@@ -37,6 +39,7 @@ public class BatchMapper {
         List<Section> sections = batch.getSections() != null ? batch.getSections() : Collections.emptyList();
         return new BatchDTO(
             batch.getId(),
+            batch.getCollege() != null ? batch.getCollege().getId() : null,
             batch.getName(),
             batch.getYear(),
             batch.getStartDate(),

@@ -11,7 +11,15 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
@@ -25,12 +33,11 @@ public class SectionController {
     }
 
     /**
-     * ADMIN sees all sections.
-     * TEACHER sees only their own sections (enforced in SectionService.getAll).
-     * STUDENT has no access to the section list.
+     * DEAN sees all sections in their college.
+     * TEACHER sees only their own sections in their college.
      */
     @GetMapping
-    @PreAuthorize("hasAnyRole('ADMIN','TEACHER')")
+    @PreAuthorize("hasAnyRole('DEAN','TEACHER')")
     public ResponseEntity<Page<SectionDTO>> getAllSections(
         @RequestParam(required = false) Long batchId,
         @RequestParam(required = false) Long teacherId,
@@ -39,50 +46,51 @@ public class SectionController {
         return ResponseEntity.ok(sectionService.getAll(batchId, teacherId, pageable));
     }
 
+    /** Stage 4 Coordinator boundary: returns 403 for all Stage 2 users. */
     @PostMapping
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('COORDINATOR')")
     public ResponseEntity<SectionDTO> createSection(@Valid @RequestBody SectionCreateRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(sectionService.create(request));
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN','TEACHER')")
+    @PreAuthorize("hasAnyRole('DEAN','TEACHER')")
     public ResponseEntity<SectionDTO> getSection(@PathVariable Long id) {
         return ResponseEntity.ok(sectionService.getById(id));
     }
 
+    /** Stage 4 Coordinator boundary: returns 403 for all Stage 2 users. */
     @PutMapping("/{id}")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('COORDINATOR')")
     public ResponseEntity<SectionDTO> updateSection(@PathVariable Long id, @Valid @RequestBody SectionUpdateRequest request) {
         return ResponseEntity.ok(sectionService.update(id, request));
     }
 
+    /** Stage 4 Coordinator boundary: returns 403 for all Stage 2 users. */
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('COORDINATOR')")
     public ResponseEntity<Void> deleteSection(@PathVariable Long id) {
         sectionService.delete(id);
         return ResponseEntity.noContent().build();
     }
 
-    /**
-     * ADMIN can see roster of any section.
-     * TEACHER can see roster of their own sections only (enforced in SectionService).
-     */
     @GetMapping("/{id}/students")
-    @PreAuthorize("hasAnyRole('ADMIN','TEACHER')")
+    @PreAuthorize("hasAnyRole('DEAN','TEACHER')")
     public ResponseEntity<List<UserDTO>> getSectionStudents(@PathVariable Long id) {
         return ResponseEntity.ok(sectionService.getStudents(id));
     }
 
+    /** Stage 4 Coordinator boundary: returns 403 for all Stage 2 users. */
     @PostMapping("/{id}/students/{studentId}")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('COORDINATOR')")
     public ResponseEntity<Void> enrollStudent(@PathVariable Long id, @PathVariable Long studentId) {
         sectionService.enrollStudent(id, studentId);
         return ResponseEntity.noContent().build();
     }
 
+    /** Stage 4 Coordinator boundary: returns 403 for all Stage 2 users. */
     @DeleteMapping("/{id}/students/{studentId}")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('COORDINATOR')")
     public ResponseEntity<Void> unenrollStudent(@PathVariable Long id, @PathVariable Long studentId) {
         sectionService.unenrollStudent(id, studentId);
         return ResponseEntity.noContent().build();

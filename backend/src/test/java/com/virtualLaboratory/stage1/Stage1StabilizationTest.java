@@ -1,18 +1,26 @@
 package com.virtualLaboratory.stage1;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.virtualLaboratory.entities.College;
+import com.virtualLaboratory.entities.DeanAppointment;
+import com.virtualLaboratory.entities.EmailReservation;
 import com.virtualLaboratory.entities.User;
 import com.virtualLaboratory.entities.academicStructureEntities.Batch;
 import com.virtualLaboratory.entities.academicStructureEntities.Section;
 import com.virtualLaboratory.entities.academics.Student;
 import com.virtualLaboratory.entities.academics.Teacher;
 import com.virtualLaboratory.entities.codingLaboratoryEntities.Assignment;
+import com.virtualLaboratory.entities.codingLaboratoryEntities.AssignmentSection;
 import com.virtualLaboratory.entities.codingLaboratoryEntities.ProgrammingLanguage;
 import com.virtualLaboratory.entities.codingLaboratoryEntities.Submission;
 import com.virtualLaboratory.exception.ResourceNotFoundException;
 import com.virtualLaboratory.exception.UnauthorizedException;
 import com.virtualLaboratory.repository.AssignmentRepository;
+import com.virtualLaboratory.repository.AssignmentSectionRepository;
 import com.virtualLaboratory.repository.BatchRepository;
+import com.virtualLaboratory.repository.CollegeRepository;
+import com.virtualLaboratory.repository.DeanAppointmentRepository;
+import com.virtualLaboratory.repository.EmailReservationRepository;
 import com.virtualLaboratory.repository.ProgrammingLanguageRepository;
 import com.virtualLaboratory.repository.SectionRepository;
 import com.virtualLaboratory.repository.StudentRepository;
@@ -21,6 +29,7 @@ import com.virtualLaboratory.repository.TeacherRepository;
 import com.virtualLaboratory.repository.UserRepository;
 import com.virtualLaboratory.services.AuthService;
 import com.virtualLaboratory.services.CurrentUserService;
+import com.virtualLaboratory.services.EmailReservationService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -39,7 +48,6 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
-import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -64,17 +72,24 @@ class Stage1StabilizationTest {
     @Autowired private TransactionTemplate transactionTemplate;
     @Autowired private PasswordEncoder passwordEncoder;
     @Autowired private UserRepository userRepository;
+    @Autowired private CollegeRepository collegeRepository;
+    @Autowired private DeanAppointmentRepository deanAppointmentRepository;
+    @Autowired private EmailReservationRepository emailReservationRepository;
+    @Autowired private EmailReservationService emailReservationService;
     @Autowired private TeacherRepository teacherRepository;
     @Autowired private StudentRepository studentRepository;
     @Autowired private BatchRepository batchRepository;
     @Autowired private SectionRepository sectionRepository;
     @Autowired private ProgrammingLanguageRepository languageRepository;
     @Autowired private AssignmentRepository assignmentRepository;
+    @Autowired private AssignmentSectionRepository assignmentSectionRepository;
     @Autowired private SubmissionRepository submissionRepository;
     @Autowired private CurrentUserService currentUserService;
     @Autowired private AuthService authService;
 
-    private User adminUser;
+    private User globalAdminUser;
+    private College college;
+    private User deanUser;
     private User teacherUser;
     private User studentUser;
     private Teacher teacher;
@@ -84,28 +99,52 @@ class Stage1StabilizationTest {
     private ProgrammingLanguage language;
     private Assignment assignment;
     private Submission submission;
-    private String adminToken;
+    private String globalAdminToken;
+    private String deanToken;
     private String teacherToken;
     private String studentToken;
 
     @BeforeEach
     void setUp() throws Exception {
         transactionTemplate.executeWithoutResult(status -> {
-            adminUser = createUser("st1.admin@test.com", "St1 Admin", User.Role.ADMIN);
-            teacherUser = createUser("st1.teacher@test.com", "St1 Teacher", User.Role.TEACHER);
-            studentUser = createUser("st1.student@test.com", "St1 Student", User.Role.STUDENT);
+            globalAdminUser = createUser("st1.ga@test.com", "St1 Global Admin", User.Role.GLOBAL_ADMIN, null);
+
+            college = new College();
+            college.setName("St1 College");
+            college.setCode("ST1-COL");
+            college.setOfficialEmail("office@st1.edu");
+            college.setStatus(College.Status.ACTIVE);
+            college.setApprovedBy(globalAdminUser);
+            college.setApprovedAt(Instant.now());
+            college = collegeRepository.save(college);
+
+            deanUser = createUser("st1.dean@test.com", "St1 Dean", User.Role.DEAN, college);
+            DeanAppointment da = new DeanAppointment();
+            da.setCollege(college);
+            da.setUser(deanUser);
+            da.setDesignation("Dean");
+            da.setActive(true);
+            da.setAppointedBy(globalAdminUser);
+            da.setAppointedAt(Instant.now());
+            deanAppointmentRepository.save(da);
+
+            teacherUser = createUser("st1.teacher@test.com", "St1 Teacher", User.Role.TEACHER, college);
+            studentUser = createUser("st1.student@test.com", "St1 Student", User.Role.STUDENT, college);
 
             teacher = new Teacher();
             teacher.setUser(teacherUser);
+            teacher.setCollege(college);
             teacher = teacherRepository.save(teacher);
 
             batch = new Batch();
+            batch.setCollege(college);
             batch.setName("St1 Batch");
             batch.setYear(2026);
             batch.setStartDate(LocalDate.of(2026, 1, 15));
             batch = batchRepository.save(batch);
 
             section = new Section();
+            section.setCollege(college);
             section.setName("St1 Sec A");
             section.setBatch(batch);
             section.setTeacher(teacher);
@@ -113,6 +152,7 @@ class Stage1StabilizationTest {
 
             student = new Student();
             student.setUser(studentUser);
+            student.setCollege(college);
             student.setBatch(batch);
             student.setSection(section);
             student = studentRepository.save(student);
@@ -125,18 +165,25 @@ class Stage1StabilizationTest {
             language = languageRepository.save(language);
 
             assignment = new Assignment();
+            assignment.setCollege(college);
             assignment.setTitle("St1 Assignment");
             assignment.setDescription("Solve problem");
             assignment.setStarterCode("class Main {}");
             assignment.setTeacher(teacher);
             assignment.setLanguage(language);
-            assignment.setSections(List.of(section));
             assignment.setDueDate(Instant.now().plus(3, ChronoUnit.DAYS));
             assignment.setMaxScore(150);
             assignment.setStatus(Assignment.Status.PUBLISHED);
             assignment = assignmentRepository.save(assignment);
 
+            AssignmentSection link = new AssignmentSection();
+            link.setCollege(college);
+            link.setAssignment(assignment);
+            link.setSection(section);
+            assignmentSectionRepository.save(link);
+
             submission = new Submission();
+            submission.setCollege(college);
             submission.setAssignment(assignment);
             submission.setStudent(student);
             submission.setCode("class Main { public static void main(String[] a) {} }");
@@ -149,7 +196,8 @@ class Stage1StabilizationTest {
             submission = submissionRepository.save(submission);
         });
 
-        adminToken = obtainToken("st1.admin@test.com");
+        globalAdminToken = obtainToken("st1.ga@test.com");
+        deanToken = obtainToken("st1.dean@test.com");
         teacherToken = obtainToken("st1.teacher@test.com");
         studentToken = obtainToken("st1.student@test.com");
     }
@@ -159,12 +207,19 @@ class Stage1StabilizationTest {
         SecurityContextHolder.clearContext();
         transactionTemplate.executeWithoutResult(status -> {
             submissionRepository.deleteAll();
+            assignmentSectionRepository.deleteAll();
             assignmentRepository.deleteAll();
             studentRepository.deleteAll();
             sectionRepository.deleteAll();
             batchRepository.deleteAll();
             teacherRepository.deleteAll();
+            deanAppointmentRepository.deleteAll();
             languageRepository.deleteAll();
+            emailReservationRepository.deleteAll();
+            userRepository.findAll().stream()
+                .filter(u -> u.getCollege() != null)
+                .forEach(userRepository::delete);
+            collegeRepository.deleteAll();
             userRepository.deleteAll();
         });
     }
@@ -185,6 +240,7 @@ class Stage1StabilizationTest {
         assertThrows(DataIntegrityViolationException.class, () ->
             transactionTemplate.executeWithoutResult(status -> {
                 Submission dup = new Submission();
+                dup.setCollege(college);
                 dup.setAssignment(assignment);
                 dup.setStudent(student);
                 dup.setCode("duplicate");
@@ -201,7 +257,7 @@ class Stage1StabilizationTest {
         assertThrows(UnauthorizedException.class, () -> authService.me());
 
         SecurityContextHolder.getContext().setAuthentication(
-            new UsernamePasswordAuthenticationToken("ghost@test.com", null, List.of())
+            new UsernamePasswordAuthenticationToken("ghost@test.com", null, java.util.List.of())
         );
         assertThrows(ResourceNotFoundException.class, () -> authService.me());
         assertThrows(ResourceNotFoundException.class, () -> currentUserService.getCurrentUser());
@@ -211,13 +267,7 @@ class Stage1StabilizationTest {
     void st1T07_validationBatchStartDateLanguage404SecurityAndCors() throws Exception {
         // Blank whitespace updates return 400
         mockMvc.perform(put("/api/batches/" + batch.getId())
-                .header("Authorization", "Bearer " + adminToken)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"name\":\"   \"}"))
-            .andExpect(status().isBadRequest());
-
-        mockMvc.perform(put("/api/sections/" + section.getId())
-                .header("Authorization", "Bearer " + adminToken)
+                .header("Authorization", "Bearer " + deanToken)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"name\":\"   \"}"))
             .andExpect(status().isBadRequest());
@@ -230,16 +280,16 @@ class Stage1StabilizationTest {
 
         // BatchUpdateRequest updates startDate
         mockMvc.perform(put("/api/batches/" + batch.getId())
-                .header("Authorization", "Bearer " + adminToken)
+                .header("Authorization", "Bearer " + deanToken)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"name\":\"St1 Batch Updated\",\"startDate\":\"2026-02-01\"}"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.name").value("St1 Batch Updated"))
             .andExpect(jsonPath("$.startDate").value("2026-02-01"));
 
-        // DELETE missing language returns 404
+        // DELETE missing language returns 404 (GLOBAL_ADMIN)
         mockMvc.perform(delete("/api/languages/999999")
-                .header("Authorization", "Bearer " + adminToken))
+                .header("Authorization", "Bearer " + globalAdminToken))
             .andExpect(status().isNotFound());
 
         // Dead judge0-health route is no longer permitAll -> 401 when unauthenticated
@@ -254,16 +304,18 @@ class Stage1StabilizationTest {
             .andExpect(header().string("Access-Control-Allow-Methods", org.hamcrest.Matchers.containsString("PATCH")));
     }
 
-    private User createUser(String email, String fullName, User.Role role) {
+    private User createUser(String email, String fullName, User.Role role, College userCollege) {
         User u = new User();
+        u.setCollege(userCollege);
         u.setEmail(email);
-        u.setUsername(email);
         u.setFullName(fullName);
         u.setPassword(passwordEncoder.encode(PASSWORD));
         u.setRole(role);
-        u.setActive(true);
+        u.setAccountStatus(User.AccountStatus.ACTIVE);
         u.setTokenVersion(0);
-        return userRepository.save(u);
+        User saved = userRepository.save(u);
+        emailReservationService.claimForUser(email, saved.getId(), EmailReservation.Status.ACTIVE_USER);
+        return saved;
     }
 
     private String obtainToken(String email) throws Exception {

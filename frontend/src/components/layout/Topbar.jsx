@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
-import { Bell, User, LogOut, ChevronRight, KeyRound, Menu } from 'lucide-react'
+import { Bell, User, LogOut, ChevronRight, KeyRound, Menu, Building2 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../../context/useAuth'
 import { Avatar, Badge } from '../ui/index.jsx'
@@ -8,8 +8,8 @@ import Button from '../ui/Button'
 import { Input } from '../forms'
 import { useToast } from '../ui/useToast'
 import { userService } from '../../services'
+import { ROLE_LABELS } from '../../utils'
 
-// ─── Helpers ──────────────────────────────────────────────────────────────────
 function useClickOutside(ref, handler) {
   useEffect(() => {
     const fn = (e) => { if (ref.current && !ref.current.contains(e.target)) handler() }
@@ -18,37 +18,31 @@ function useClickOutside(ref, handler) {
   }, [ref, handler])
 }
 
-const ROLE_LABEL = {
-  ADMIN: 'Administrator', TEACHER: 'Instructor', STUDENT: 'Student',
-}
 const ROLE_BADGE = {
-  ADMIN: 'blue', TEACHER: 'amber', STUDENT: 'green',
+  GLOBAL_ADMIN: 'blue',
+  DEAN:         'rose',
+  TEACHER:      'amber',
+  STUDENT:      'green',
 }
 
-// ─── Component ────────────────────────────────────────────────────────────────
 export default function Topbar({ title, onOpenMobileMenu }) {
   const { user, logout, updateUser } = useAuth()
   const navigate   = useNavigate()
   const toast      = useToast()
 
-  // Dropdown states
   const [profileOpen, setProfileOpen]   = useState(false)
   const [notifOpen,   setNotifOpen]     = useState(false)
 
-  // Modals
   const [editModal,     setEditModal]     = useState(false)
   const [passwordModal, setPasswordModal] = useState(false)
 
-  // Edit profile form
-  const [editForm, setEditForm]   = useState({ name: '', email: '' })
+  const [editForm, setEditForm]       = useState({ name: '', email: '' })
   const [editLoading, setEditLoading] = useState(false)
 
-  // Change password form
   const [pwForm, setPwForm]     = useState({ currentPassword: '', newPassword: '', confirm: '' })
   const [pwLoading, setPwLoading] = useState(false)
   const [showPw, setShowPw]     = useState(false)
 
-  // Refs for click-outside
   const profileRef = useRef(null)
   const notifRef   = useRef(null)
   useClickOutside(profileRef, () => setProfileOpen(false))
@@ -66,7 +60,6 @@ export default function Topbar({ title, onOpenMobileMenu }) {
     setPasswordModal(true)
   }
 
-  // PUT /api/users/me { name, email }
   const handleEditSubmit = async () => {
     const name = editForm.name.trim()
     const email = editForm.email.trim()
@@ -75,7 +68,7 @@ export default function Topbar({ title, onOpenMobileMenu }) {
     }
     setEditLoading(true)
     try {
-      const emailChanged = email !== (user?.email ?? '')
+      const emailChanged = email.toLowerCase() !== (user?.email ?? '').toLowerCase()
       await userService.updateMe({ name, email })
       setEditModal(false)
       if (emailChanged) {
@@ -91,7 +84,6 @@ export default function Topbar({ title, onOpenMobileMenu }) {
     } finally { setEditLoading(false) }
   }
 
-  // PUT /api/users/me/password { currentPassword, newPassword }
   const handlePasswordSubmit = async () => {
     if (!pwForm.currentPassword) { toast('Enter your current password', 'error'); return }
     if (!pwForm.newPassword) { toast('Enter a new password', 'error'); return }
@@ -118,11 +110,11 @@ export default function Topbar({ title, onOpenMobileMenu }) {
     navigate('/login')
   }
 
+  const roleLabel = ROLE_LABELS[user?.role] || user?.role
+
   return (
     <>
       <header className="h-16 shrink-0 flex items-center gap-3 px-4 sm:px-6 bg-[#FFFEFA] border-b border-[#E5DCCB] z-30 relative">
-
-        {/* Mobile menu button */}
         <button
           onClick={onOpenMobileMenu}
           className="lg:hidden p-2 -ml-1 rounded-lg hover:bg-[#F1EBDD] text-[#817568] hover:text-[#40352B] transition-colors"
@@ -131,16 +123,19 @@ export default function Topbar({ title, onOpenMobileMenu }) {
           <Menu className="h-5 w-5" />
         </button>
 
-        {/* Page Title */}
-        <div className="flex-1 min-w-0">
+        <div className="flex-1 min-w-0 flex items-center gap-3">
           <h1 className="font-serif text-lg sm:text-xl font-semibold text-[#40352B] truncate">
             {title}
           </h1>
+          {user?.collegeName && (
+            <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-[#F1EBDD] text-[#40352B] border border-[#E5DCCB] shrink-0">
+              <Building2 className="h-3 w-3 text-[#A87950]" />
+              {user.collegeName}
+            </span>
+          )}
         </div>
 
         <div className="flex items-center gap-1">
-
-          {/* ── Notifications ── */}
           <div ref={notifRef} className="relative">
             <button
               type="button"
@@ -150,7 +145,6 @@ export default function Topbar({ title, onOpenMobileMenu }) {
               <Bell className="h-4 w-4" />
             </button>
 
-            {/* Notification Panel */}
             {notifOpen && (
               <div className="absolute right-0 top-full mt-2 w-80 bg-[#FFFEFA] rounded-2xl shadow-card-hover border border-[#E5DCCB] overflow-hidden animate-slide-up z-50">
                 <div className="flex items-center justify-between px-4 py-3 border-b border-[#E5DCCB] bg-[#F1EBDD]/50">
@@ -165,10 +159,8 @@ export default function Topbar({ title, onOpenMobileMenu }) {
             )}
           </div>
 
-          {/* Divider */}
           <div className="w-px h-6 bg-[#E5DCCB] mx-1" />
 
-          {/* ── Profile Dropdown ── */}
           <div ref={profileRef} className="relative">
             <button
               type="button"
@@ -184,34 +176,33 @@ export default function Topbar({ title, onOpenMobileMenu }) {
                 <p className="text-sm font-medium text-[#40352B] leading-none">{user?.name}</p>
                 <div className="mt-1">
                   <Badge variant={ROLE_BADGE[user?.role] || 'default'}>
-                    {ROLE_LABEL[user?.role] || user?.role}
+                    {roleLabel}
                   </Badge>
                 </div>
               </div>
               <ChevronRight className={`h-3.5 w-3.5 text-[#817568] transition-transform hidden md:block ${profileOpen ? 'rotate-90' : ''}`} />
             </button>
 
-            {/* Profile Dropdown Menu */}
             {profileOpen && (
               <div className="absolute right-0 top-full mt-2 w-64 bg-[#FFFEFA] rounded-2xl shadow-card-hover border border-[#E5DCCB] overflow-hidden animate-slide-up z-50">
-
-                {/* User card */}
                 <div className="px-4 py-4 border-b border-[#E5DCCB] bg-[#F1EBDD]/60">
                   <div className="flex items-center gap-3">
                     <Avatar name={user?.name} size="md" />
                     <div className="min-w-0">
                       <p className="text-sm font-semibold text-[#40352B] truncate">{user?.name}</p>
                       <p className="text-xs text-[#817568] truncate">{user?.email}</p>
+                      {user?.collegeName && (
+                        <p className="text-[11px] text-[#A87950] truncate mt-0.5">{user.collegeName}</p>
+                      )}
                       <div className="mt-1.5">
                         <Badge variant={ROLE_BADGE[user?.role] || 'default'}>
-                          {ROLE_LABEL[user?.role] || user?.role}
+                          {roleLabel}
                         </Badge>
                       </div>
                     </div>
                   </div>
                 </div>
 
-                {/* Menu items */}
                 <div className="p-1.5">
                   <button onClick={openEditModal}
                     className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-[#40352B] hover:bg-[#F1EBDD] transition-colors text-left">
@@ -220,7 +211,7 @@ export default function Topbar({ title, onOpenMobileMenu }) {
                     </div>
                     <div>
                       <p className="font-medium text-sm">Edit Profile</p>
-                      <p className="text-xs text-[#817568]">Update name & email</p>
+                      <p className="text-xs text-[#817568]">Update name &amp; email</p>
                     </div>
                   </button>
 
@@ -236,7 +227,6 @@ export default function Topbar({ title, onOpenMobileMenu }) {
                   </button>
                 </div>
 
-                {/* Logout */}
                 <div className="p-1.5 border-t border-[#E5DCCB]">
                   <button onClick={handleLogout}
                     className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-rose-600 hover:bg-rose-50 transition-colors text-left">
@@ -249,14 +239,12 @@ export default function Topbar({ title, onOpenMobileMenu }) {
                     </div>
                   </button>
                 </div>
-
               </div>
             )}
           </div>
         </div>
       </header>
 
-      {/* ── Edit Profile Modal ── */}
       <Modal open={editModal} onClose={() => setEditModal(false)}
         title="Edit Profile"
         footer={<>
@@ -264,14 +252,13 @@ export default function Topbar({ title, onOpenMobileMenu }) {
           <Button onClick={handleEditSubmit} loading={editLoading}>Save Changes</Button>
         </>}>
         <div className="space-y-4">
-          {/* Avatar preview */}
           <div className="flex items-center gap-4 p-4 rounded-xl bg-[#F1EBDD]/70 border border-[#E5DCCB]">
             <Avatar name={editForm.name || user?.name} size="lg" />
             <div>
               <p className="text-sm font-medium text-[#40352B]">{editForm.name || user?.name}</p>
               <p className="text-xs text-[#817568] mt-0.5">{editForm.email || user?.email}</p>
               <Badge variant={ROLE_BADGE[user?.role] || 'default'} className="mt-1.5">
-                {ROLE_LABEL[user?.role] || user?.role}
+                {roleLabel}
               </Badge>
             </div>
           </div>
@@ -289,7 +276,6 @@ export default function Topbar({ title, onOpenMobileMenu }) {
         </div>
       </Modal>
 
-      {/* ── Change Password Modal ── */}
       <Modal open={passwordModal} onClose={() => setPasswordModal(false)}
         title="Change Password"
         footer={<>

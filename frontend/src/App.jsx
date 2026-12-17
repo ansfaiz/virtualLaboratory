@@ -7,29 +7,37 @@ import AppShell from './components/layout/AppShell'
 import ErrorBoundary from './components/layout/ErrorBoundary'
 import NotFoundPage from './pages/NotFoundPage'
 
-// Auth
-import LoginPage  from './pages/auth/LoginPage'
-import SignupPage from './pages/auth/SignupPage'
+// Public & Auth
+import LoginPage           from './pages/auth/LoginPage'
+import SignupPage          from './pages/auth/SignupPage'
+import CollegeRegisterPage from './pages/auth/CollegeRegisterPage'
 
-// Admin
-import AdminDashboard from './pages/admin/AdminDashboard'
-import UserManagementPage from './pages/admin/UserManagementPage'
-import { BatchesPage, SectionsPage } from './pages/admin/BatchSectionPages'
-import LanguagesPage from './pages/admin/LanguagesPage'
+// Global Admin
+import GlobalAdminDashboard from './pages/globalAdmin/GlobalAdminDashboard'
+import CollegesReviewPage   from './pages/globalAdmin/CollegesReviewPage'
+import LanguagesPage        from './pages/admin/LanguagesPage'
+
+// Dean
+import DeanDashboard  from './pages/dean/DeanDashboard'
+import DeanUsersPage  from './pages/dean/DeanUsersPage'
+import { BatchesPage } from './pages/admin/BatchSectionPages'
+
+// Coordinator Shell (Stage 2 inaccessible to normal users)
+import CoordinatorDashboard from './pages/coordinator/CoordinatorDashboard'
 
 // Teacher
-import TeacherDashboard from './pages/teacher/TeacherDashboard'
-import AssignmentsListPage from './pages/teacher/AssignmentsListPage'
+import TeacherDashboard     from './pages/teacher/TeacherDashboard'
+import AssignmentsListPage  from './pages/teacher/AssignmentsListPage'
 import CreateAssignmentPage from './pages/teacher/CreateAssignmentPage'
-import SubmissionsPage from './pages/teacher/SubmissionsPage'
-import PerformancePage from './pages/teacher/PerformancePage'
+import SubmissionsPage      from './pages/teacher/SubmissionsPage'
+import PerformancePage      from './pages/teacher/PerformancePage'
 
 // Student
-import StudentDashboard from './pages/student/StudentDashboard'
+import StudentDashboard       from './pages/student/StudentDashboard'
 import StudentAssignmentsPage from './pages/student/AssignmentsPage'
-import CodingEnvironmentPage from './pages/student/CodingEnvironmentPage'
+import CodingEnvironmentPage  from './pages/student/CodingEnvironmentPage'
 import StudentSubmissionsPage from './pages/student/SubmissionsPage'
-import ResultsPage from './pages/student/ResultsPage'
+import ResultsPage            from './pages/student/ResultsPage'
 
 export default function App() {
   return (
@@ -39,26 +47,56 @@ export default function App() {
           <ToastProvider>
             <Routes>
               {/* Public */}
-              <Route path="/login"  element={<LoginPage />} />
-              <Route path="/signup" element={<SignupPage />} />
-              <Route path="/" element={<Navigate to="/login" replace />} />
+              <Route path="/login"            element={<LoginPage />} />
+              <Route path="/signup"           element={<SignupPage />} />
+              <Route path="/register/college" element={<CollegeRegisterPage />} />
+              <Route path="/"                 element={<Navigate to="/login" replace />} />
 
-              {/* ─── Admin ─────────────────────────────────────────────────── */}
-              <Route path="/admin" element={
-                <ProtectedRoute allowedRoles={['ADMIN']}>
+              {/* Legacy /admin redirect */}
+              <Route path="/admin/*" element={
+                <ProtectedRoute allowedRoles={[]}>
+                  <div />
+                </ProtectedRoute>
+              } />
+
+              {/* ─── Global Admin ───────────────────────────────────────────── */}
+              <Route path="/global-admin" element={
+                <ProtectedRoute allowedRoles={['GLOBAL_ADMIN']}>
                   <ErrorBoundary>
                     <AppShell />
                   </ErrorBoundary>
                 </ProtectedRoute>
               }>
-                <Route index element={<AdminDashboard />} />
-                <Route path="users"     element={<UserManagementPage />} />
-                <Route path="batches"   element={<BatchesPage />} />
-                <Route path="sections"  element={<SectionsPage />} />
+                <Route index element={<GlobalAdminDashboard />} />
+                <Route path="colleges"  element={<CollegesReviewPage />} />
                 <Route path="languages" element={<LanguagesPage />} />
               </Route>
 
-              {/* ─── Teacher ───────────────────────────────────────────────── */}
+              {/* ─── Dean ───────────────────────────────────────────────────── */}
+              <Route path="/dean" element={
+                <ProtectedRoute allowedRoles={['DEAN']}>
+                  <ErrorBoundary>
+                    <AppShell />
+                  </ErrorBoundary>
+                </ProtectedRoute>
+              }>
+                <Route index element={<DeanDashboard />} />
+                <Route path="users"   element={<DeanUsersPage />} />
+                <Route path="batches" element={<BatchesPage />} />
+              </Route>
+
+              {/* ─── Coordinator Shell (Inaccessible in Stage 2) ────────────── */}
+              <Route path="/coordinator" element={
+                <ProtectedRoute requireCoordinator>
+                  <ErrorBoundary>
+                    <AppShell />
+                  </ErrorBoundary>
+                </ProtectedRoute>
+              }>
+                <Route index element={<CoordinatorDashboard />} />
+              </Route>
+
+              {/* ─── Teacher ────────────────────────────────────────────────── */}
               <Route path="/teacher" element={
                 <ProtectedRoute allowedRoles={['TEACHER']}>
                   <ErrorBoundary>
@@ -74,7 +112,7 @@ export default function App() {
                 <Route path="performance"          element={<PerformancePage />} />
               </Route>
 
-              {/* ─── Student ───────────────────────────────────────────────── */}
+              {/* ─── Student ────────────────────────────────────────────────── */}
               <Route path="/student" element={
                 <ProtectedRoute allowedRoles={['STUDENT']}>
                   <ErrorBoundary>

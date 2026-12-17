@@ -9,6 +9,7 @@ public class SubmissionMapper {
     public SubmissionDTO toDto(Submission submission) {
         return new SubmissionDTO(
             submission.getId(),
+            submission.getCollege() != null ? submission.getCollege().getId() : null,
             submission.getAssignment() != null ? submission.getAssignment().getId() : null,
             submission.getStudent() != null ? submission.getStudent().getId() : null,
             getStudentName(submission),

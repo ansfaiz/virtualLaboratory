@@ -1,6 +1,7 @@
 package com.virtualLaboratory.execution.adapter.jdoodle;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.virtualLaboratory.entities.College;
 import com.virtualLaboratory.entities.User;
 import com.virtualLaboratory.entities.academics.Student;
 import com.virtualLaboratory.entities.codingLaboratoryEntities.ProgrammingLanguage;
@@ -8,6 +9,7 @@ import com.virtualLaboratory.execution.CodeExecutionProvider;
 import com.virtualLaboratory.execution.ExecutionConfig;
 import com.virtualLaboratory.execution.ExecutionProperties;
 import com.virtualLaboratory.execution.adapter.UnavailableExecutionProvider;
+import com.virtualLaboratory.repository.CollegeRepository;
 import com.virtualLaboratory.repository.ProgrammingLanguageRepository;
 import com.virtualLaboratory.repository.StudentRepository;
 import com.virtualLaboratory.repository.SubmissionRepository;
@@ -30,6 +32,7 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.RestClient;
 
+import java.time.Instant;
 import java.util.Map;
 
 import static org.hamcrest.Matchers.nullValue;
@@ -75,6 +78,7 @@ class JdoodleProviderSelectionIntegrationTest {
     @Autowired ObjectMapper objectMapper;
     @Autowired CodeExecutionProvider activeProvider;
     @Autowired MockRestServiceServer mockJdoodleServer;
+    @Autowired CollegeRepository collegeRepository;
     @Autowired UserRepository userRepository;
     @Autowired StudentRepository studentRepository;
     @Autowired ProgrammingLanguageRepository languageRepository;
@@ -88,17 +92,35 @@ class JdoodleProviderSelectionIntegrationTest {
     void setUp() throws Exception {
         mockJdoodleServer.reset();
 
+        User ga = new User();
+        ga.setEmail("jdoodle.ga@test.com");
+        ga.setFullName("JDoodle GA");
+        ga.setPassword(passwordEncoder.encode("Password123"));
+        ga.setRole(User.Role.GLOBAL_ADMIN);
+        ga.setAccountStatus(User.AccountStatus.ACTIVE);
+        ga = userRepository.save(ga);
+
+        College college = new College();
+        college.setName("JDoodle College");
+        college.setCode("JD-1");
+        college.setOfficialEmail("jdoodle@college.edu");
+        college.setStatus(College.Status.ACTIVE);
+        college.setApprovedBy(ga);
+        college.setApprovedAt(Instant.now());
+        college = collegeRepository.save(college);
+
         User studentUser = new User();
+        studentUser.setCollege(college);
         studentUser.setEmail("jdoodle.student@test.com");
-        studentUser.setUsername("jdoodle.student@test.com");
         studentUser.setFullName("JDoodle Student");
         studentUser.setPassword(passwordEncoder.encode("Password123"));
         studentUser.setRole(User.Role.STUDENT);
-        studentUser.setActive(true);
+        studentUser.setAccountStatus(User.AccountStatus.ACTIVE);
         userRepository.save(studentUser);
 
         Student student = new Student();
         student.setUser(studentUser);
+        student.setCollege(college);
         studentRepository.save(student);
 
         pythonLanguage = new ProgrammingLanguage();

@@ -1,8 +1,9 @@
 import { Navigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../../context/useAuth'
 import { Spinner } from '../ui/index.jsx'
+import { getRoleHomePath, hasCoordinatorAuthority } from '../../utils'
 
-export default function ProtectedRoute({ children, allowedRoles }) {
+export default function ProtectedRoute({ children, allowedRoles, requireCoordinator = false }) {
   const { user, loading, isAuthenticated } = useAuth()
   const location = useLocation()
 
@@ -18,10 +19,12 @@ export default function ProtectedRoute({ children, allowedRoles }) {
     return <Navigate to="/login" state={{ from: location }} replace />
   }
 
+  if (requireCoordinator && !hasCoordinatorAuthority(user)) {
+    return <Navigate to={getRoleHomePath(user)} replace />
+  }
+
   if (allowedRoles && !allowedRoles.includes(user?.role)) {
-    // Redirect to user's own dashboard
-    const roleRoute = { ADMIN: '/admin', TEACHER: '/teacher', STUDENT: '/student', Coordinator: '/admin', Deen: '/admin' }
-    return <Navigate to={roleRoute[user?.role] || '/login'} replace />
+    return <Navigate to={getRoleHomePath(user)} replace />
   }
 
   return children

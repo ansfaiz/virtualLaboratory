@@ -4,6 +4,7 @@ import java.time.Instant;
 
 public record SubmissionDTO(
     Long id,
+    Long collegeId,
     Long assignmentId,
     Long studentId,
     String studentName,

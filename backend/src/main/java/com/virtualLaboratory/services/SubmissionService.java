@@ -5,6 +5,7 @@ import com.virtualLaboratory.dto.submission.SubmissionDTO;
 import com.virtualLaboratory.dto.submission.SubmissionGradeRequest;
 import com.virtualLaboratory.dto.submission.SubmissionRunRequest;
 import com.virtualLaboratory.dto.submission.SubmissionRunResponse;
+import com.virtualLaboratory.entities.College;
 import com.virtualLaboratory.entities.User;
 import com.virtualLaboratory.entities.academics.Student;
 import com.virtualLaboratory.entities.academics.Teacher;
@@ -15,6 +16,7 @@ import com.virtualLaboratory.execution.CodeExecutionService;
 import com.virtualLaboratory.mapper.SubmissionMapper;
 import com.virtualLaboratory.repository.AssignmentRepository;
 import com.virtualLaboratory.repository.ProgrammingLanguageRepository;
+import com.virtualLaboratory.repository.SectionRepository;
 import com.virtualLaboratory.repository.StudentRepository;
 import com.virtualLaboratory.repository.SubmissionRepository;
 import org.springframework.data.domain.Page;
@@ -34,6 +36,7 @@ public class SubmissionService {
     private final AssignmentRepository assignmentRepository;
     private final ProgrammingLanguageRepository programmingLanguageRepository;
     private final StudentRepository studentRepository;
+    private final SectionRepository sectionRepository;
     private final CurrentUserService currentUserService;
     private final SubmissionMapper submissionMapper;
     private final CodeExecutionService codeExecutionService;
@@ -42,6 +45,7 @@ public class SubmissionService {
                              AssignmentRepository assignmentRepository,
                              ProgrammingLanguageRepository programmingLanguageRepository,
                              StudentRepository studentRepository,
+                             SectionRepository sectionRepository,
                              CurrentUserService currentUserService,
                              SubmissionMapper submissionMapper,
                              CodeExecutionService codeExecutionService) {
@@ -49,23 +53,29 @@ public class SubmissionService {
         this.assignmentRepository = assignmentRepository;
         this.programmingLanguageRepository = programmingLanguageRepository;
         this.studentRepository = studentRepository;
+        this.sectionRepository = sectionRepository;
         this.currentUserService = currentUserService;
         this.submissionMapper = submissionMapper;
         this.codeExecutionService = codeExecutionService;
     }
 
     /**
-     * ADMIN: returns all submissions (no teacher filter).
-     * TEACHER: returns only submissions for their own assignments.
+     * TEACHER-only (college-scoped): returns submissions for the teacher's own assignments.
      */
     @Transactional(readOnly = true)
     public Page<SubmissionDTO> getSubmissions(Long assignmentId, String status, Long sectionId, Pageable pageable) {
         User currentUser = currentUserService.getCurrentUser();
-        Long teacherId = null;
-        if (currentUser.getRole() == User.Role.TEACHER) {
-            teacherId = currentUserService.getCurrentTeacher().getId();
-        } else if (currentUser.getRole() != User.Role.ADMIN) {
+        if (currentUser.getRole() != User.Role.TEACHER) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied");
+        }
+        Long collegeId = currentUserService.requireCurrentCollegeId();
+        Teacher teacher = currentUserService.getCurrentTeacher();
+
+        if (assignmentId != null && assignmentRepository.findByIdAndCollegeId(assignmentId, collegeId).isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Assignment not found");
+        }
+        if (sectionId != null && sectionRepository.findByIdAndCollegeId(sectionId, collegeId).isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Section not found");
         }
 
         Submission.Status desiredStatus = null;
@@ -77,43 +87,40 @@ public class SubmissionService {
             }
         }
 
-        return submissionRepository.findFiltered(teacherId, assignmentId, desiredStatus, sectionId, pageable)
+        return submissionRepository.findFilteredByCollegeId(collegeId, teacher.getId(), assignmentId, desiredStatus, sectionId, pageable)
             .map(submissionMapper::toDto);
     }
 
     @Transactional
     public SubmissionDTO createSubmission(SubmissionCreateRequest request) {
+        College college = currentUserService.requireCurrentCollege();
         Student currentStudent = currentUserService.getCurrentStudent();
-        Student student = studentRepository.findLockedById(currentStudent.getId())
+        Student student = studentRepository.findLockedByIdAndCollegeId(currentStudent.getId(), college.getId())
             .orElse(currentStudent);
-        Assignment assignment = assignmentRepository.findById(request.assignmentId())
+        Assignment assignment = assignmentRepository.findByIdAndCollegeId(request.assignmentId(), college.getId())
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Assignment not found"));
 
-        // Student can only submit to published assignments in their own section
         if (assignment.getStatus() != Assignment.Status.PUBLISHED) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Assignment is not published");
         }
-        boolean inSection = student.getSection() != null && assignment.getSections() != null
+        boolean inSection = student.getSection() != null
             && assignment.getSections().stream().anyMatch(s -> s.getId().equals(student.getSection().getId()));
         if (!inSection) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Assignment not assigned to your section");
         }
 
-        // Enforce due-date policy (N3): reject submissions after dueDate with 409 Conflict
         if (assignment.getDueDate() != null && Instant.now().isAfter(assignment.getDueDate())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Assignment due date has passed");
         }
 
-        // Language must match assignment language
         ProgrammingLanguage language = programmingLanguageRepository.findById(request.languageId())
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Language not found"));
         if (!language.getId().equals(assignment.getLanguage().getId())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Language does not match assignment language");
         }
 
-        // Single-submission model (N3): reject resubmission once GRADED, otherwise update existing ungraded submission
-        List<Submission> existingList = submissionRepository.findAllByAssignmentIdAndStudentIdOrderByIdDesc(
-            assignment.getId(), student.getId());
+        List<Submission> existingList = submissionRepository.findAllByAssignmentIdAndStudentIdAndCollegeIdOrderByIdDesc(
+            assignment.getId(), student.getId(), college.getId());
         if (existingList.stream().anyMatch(s -> s.getStatus() == Submission.Status.GRADED)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Submission has already been graded");
         }
@@ -126,6 +133,7 @@ public class SubmissionService {
         }
 
         Submission submission = new Submission();
+        submission.setCollege(college);
         submission.setAssignment(assignment);
         submission.setStudent(student);
         submission.setCode(request.code());
@@ -135,27 +143,21 @@ public class SubmissionService {
     }
 
     /**
-     * Delegates code execution to the provider-independent {@link CodeExecutionService}.
-     * Does not persist an official Submission record.
-     * Only accessible by STUDENT (enforced at controller level via @PreAuthorize).
+     * STUDENT-only in an ACTIVE college (enforced via CurrentUserService + @PreAuthorize).
      */
+    @Transactional(readOnly = true)
     public SubmissionRunResponse run(SubmissionRunRequest request) {
+        currentUserService.requireCurrentCollegeId();
+        currentUserService.getCurrentStudent();
         return codeExecutionService.execute(request);
     }
 
-    /**
-     * ADMIN: any submission.
-     * TEACHER: only submissions for assignments they own.
-     * STUDENT: their own submission only.
-     */
     @Transactional(readOnly = true)
     public SubmissionDTO getSubmission(Long id) {
-        Submission submission = submissionRepository.findById(id)
+        Long collegeId = currentUserService.requireCurrentCollegeId();
+        Submission submission = submissionRepository.findByIdAndCollegeId(id, collegeId)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Submission not found"));
         User user = currentUserService.getCurrentUser();
-        if (user.getRole() == User.Role.ADMIN) {
-            return submissionMapper.toDto(submission);
-        }
         if (user.getRole() == User.Role.TEACHER) {
             Teacher teacher = currentUserService.getCurrentTeacher();
             Assignment assignment = submission.getAssignment();
@@ -177,27 +179,27 @@ public class SubmissionService {
     }
 
     /**
-     * ADMIN may grade any submission.
-     * TEACHER may only grade submissions for assignments they own (fixes F09).
+     * TEACHER-only (college-scoped): grade submissions for their own assignments.
      */
     @Transactional
     public SubmissionDTO grade(Long id, SubmissionGradeRequest request) {
-        Submission submission = submissionRepository.findById(id)
+        Long collegeId = currentUserService.requireCurrentCollegeId();
+        Submission submission = submissionRepository.findByIdAndCollegeId(id, collegeId)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Submission not found"));
 
-        // Enforce grading ownership for TEACHER
         User currentUser = currentUserService.getCurrentUser();
-        if (currentUser.getRole() == User.Role.TEACHER) {
-            Teacher teacher = currentUserService.getCurrentTeacher();
-            Assignment assignment = submission.getAssignment();
-            if (assignment == null || assignment.getTeacher() == null
-                || !assignment.getTeacher().getId().equals(teacher.getId())) {
-                throw new ResponseStatusException(HttpStatus.FORBIDDEN,
-                    "Cannot grade submissions for another teacher's assignment");
-            }
+        if (currentUser.getRole() != User.Role.TEACHER) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied");
+        }
+        Teacher teacher = currentUserService.getCurrentTeacher();
+        Assignment assignment = submission.getAssignment();
+        if (assignment == null || assignment.getTeacher() == null
+            || !assignment.getTeacher().getId().equals(teacher.getId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                "Cannot grade submissions for another teacher's assignment");
         }
 
-        Integer maxScore = submission.getAssignment() != null ? submission.getAssignment().getMaxScore() : null;
+        Integer maxScore = assignment.getMaxScore();
         if (maxScore != null && request.score() > maxScore) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Score exceeds max score");
         }
@@ -207,45 +209,36 @@ public class SubmissionService {
         return submissionMapper.toDto(submissionRepository.save(submission));
     }
 
-    /**
-     * Returns all submissions for an assignment.
-     * STUDENT: only their own submission.
-     * TEACHER: only submissions for their own assignment.
-     * ADMIN: all submissions for the assignment.
-     */
     @Transactional(readOnly = true)
     public List<SubmissionDTO> getAssignmentSubmissions(Long assignmentId) {
+        Long collegeId = currentUserService.requireCurrentCollegeId();
+        Assignment assignment = assignmentRepository.findByIdAndCollegeId(assignmentId, collegeId)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Assignment not found"));
         User user = currentUserService.getCurrentUser();
         if (user.getRole() == User.Role.STUDENT) {
             Student student = currentUserService.getCurrentStudent();
-            return submissionRepository.findFirstByAssignmentIdAndStudentIdOrderByIdDesc(assignmentId, student.getId())
+            return submissionRepository.findFirstByAssignmentIdAndStudentIdAndCollegeIdOrderByIdDesc(
+                    assignment.getId(), student.getId(), collegeId)
                 .map(s -> List.of(submissionMapper.toDto(s)))
                 .orElse(List.of());
         }
         if (user.getRole() == User.Role.TEACHER) {
-            Assignment assignment = assignmentRepository.findById(assignmentId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Assignment not found"));
             Teacher teacher = currentUserService.getCurrentTeacher();
             if (assignment.getTeacher() == null || !assignment.getTeacher().getId().equals(teacher.getId())) {
                 throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Assignment belongs to another teacher");
             }
-            return submissionRepository.findByAssignmentId(assignmentId).stream()
-                .map(submissionMapper::toDto)
-                .collect(Collectors.toList());
-        }
-        if (user.getRole() == User.Role.ADMIN) {
-            return submissionRepository.findByAssignmentId(assignmentId).stream()
+            return submissionRepository.findByAssignmentIdAndCollegeId(assignment.getId(), collegeId).stream()
                 .map(submissionMapper::toDto)
                 .collect(Collectors.toList());
         }
         throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied");
     }
 
-    /** STUDENT only — returns all of their own submissions (accessible via @PreAuthorize). */
     @Transactional(readOnly = true)
     public List<SubmissionDTO> getMySubmissions() {
+        Long collegeId = currentUserService.requireCurrentCollegeId();
         Student student = currentUserService.getCurrentStudent();
-        return submissionRepository.findByStudentId(student.getId()).stream()
+        return submissionRepository.findByStudentIdAndCollegeId(student.getId(), collegeId).stream()
             .map(submissionMapper::toDto)
             .collect(Collectors.toList());
     }

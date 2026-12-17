@@ -4,13 +4,14 @@ import Sidebar from './Sidebar'
 import Topbar from './Topbar'
 import { useLocalStorage } from '../../hooks'
 
-// Map routes to human-readable page titles
 const titleMap = {
-  '/admin': 'Administrator Overview',
-  '/admin/users': 'User Directory',
-  '/admin/batches': 'Academic Batches',
-  '/admin/sections': 'Course Sections',
-  '/admin/languages': 'Programming Languages',
+  '/global-admin': 'Platform Overview',
+  '/global-admin/colleges': 'Colleges & Registration Requests',
+  '/global-admin/languages': 'Programming Languages',
+  '/dean': 'Dean Overview',
+  '/dean/users': 'College User Directory',
+  '/dean/batches': 'Academic Batches',
+  '/coordinator': 'Coordinator Portal',
   '/teacher': 'Instructor Overview',
   '/teacher/assignments': 'Assignments',
   '/teacher/assignments/new': 'Create Assignment',

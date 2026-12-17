@@ -2,14 +2,17 @@ package com.virtualLaboratory.services;
 
 import com.virtualLaboratory.dto.assignment.AssignmentDTO;
 import com.virtualLaboratory.dto.assignment.AssignmentUpdateRequest;
-import com.virtualLaboratory.entities.academicStructureEntities.Section;
+import com.virtualLaboratory.entities.College;
 import com.virtualLaboratory.entities.User;
+import com.virtualLaboratory.entities.academicStructureEntities.Section;
 import com.virtualLaboratory.entities.academics.Teacher;
 import com.virtualLaboratory.entities.codingLaboratoryEntities.Assignment;
+import com.virtualLaboratory.entities.codingLaboratoryEntities.AssignmentSection;
 import com.virtualLaboratory.entities.codingLaboratoryEntities.ProgrammingLanguage;
 import com.virtualLaboratory.entities.codingLaboratoryEntities.Submission;
 import com.virtualLaboratory.mapper.AssignmentMapper;
 import com.virtualLaboratory.repository.AssignmentRepository;
+import com.virtualLaboratory.repository.AssignmentSectionRepository;
 import com.virtualLaboratory.repository.ProgrammingLanguageRepository;
 import com.virtualLaboratory.repository.SectionRepository;
 import com.virtualLaboratory.repository.SubmissionRepository;
@@ -28,35 +31,47 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
-import static org.mockito.Mockito.lenient;
 
 @ExtendWith(MockitoExtension.class)
 class AssignmentServiceTest {
-    @Mock
-    private AssignmentRepository assignmentRepository;
-    @Mock
-    private SectionRepository sectionRepository;
-    @Mock
-    private ProgrammingLanguageRepository languageRepository;
-    @Mock
-    private SubmissionRepository submissionRepository;
-    @Mock
-    private CurrentUserService currentUserService;
+    @Mock private AssignmentRepository assignmentRepository;
+    @Mock private AssignmentSectionRepository assignmentSectionRepository;
+    @Mock private SectionRepository sectionRepository;
+    @Mock private ProgrammingLanguageRepository languageRepository;
+    @Mock private SubmissionRepository submissionRepository;
+    @Mock private CurrentUserService currentUserService;
 
     private AssignmentService assignmentService;
+    private College college;
+    private Teacher teacher;
 
     @BeforeEach
     void setUp() {
-        // Provide an ADMIN user so enforceAssignmentOwnership() bypasses ownership checks
-        User adminUser = new User();
-        adminUser.setRole(User.Role.ADMIN);
-        lenient().when(currentUserService.getCurrentUser()).thenReturn(adminUser);
+        college = new College();
+        college.setId(1L);
+
+        User teacherUser = new User();
+        teacherUser.setId(30L);
+        teacherUser.setCollege(college);
+        teacherUser.setRole(User.Role.TEACHER);
+
+        teacher = new Teacher();
+        teacher.setId(30L);
+        teacher.setUser(teacherUser);
+        teacher.setCollege(college);
+
+        lenient().when(currentUserService.requireCurrentCollege()).thenReturn(college);
+        lenient().when(currentUserService.requireCurrentCollegeId()).thenReturn(1L);
+        lenient().when(currentUserService.getCurrentUser()).thenReturn(teacherUser);
+        lenient().when(currentUserService.getCurrentTeacher()).thenReturn(teacher);
 
         assignmentService = new AssignmentService(
             assignmentRepository,
+            assignmentSectionRepository,
             sectionRepository,
             languageRepository,
             submissionRepository,
@@ -70,7 +85,7 @@ class AssignmentServiceTest {
         Assignment assignment = assignment(Assignment.Status.PUBLISHED);
         AssignmentUpdateRequest request = new AssignmentUpdateRequest("Updated title", null, null, null, null);
 
-        when(assignmentRepository.findById(1L)).thenReturn(Optional.of(assignment));
+        when(assignmentRepository.findByIdAndCollegeId(1L, 1L)).thenReturn(Optional.of(assignment));
         when(assignmentRepository.save(assignment)).thenReturn(assignment);
 
         AssignmentDTO dto = assignmentService.update(1L, request);
@@ -84,7 +99,7 @@ class AssignmentServiceTest {
         Assignment assignment = assignment(Assignment.Status.PUBLISHED);
         AssignmentUpdateRequest request = new AssignmentUpdateRequest(null, "Updated description", null, null, null);
 
-        when(assignmentRepository.findById(1L)).thenReturn(Optional.of(assignment));
+        when(assignmentRepository.findByIdAndCollegeId(1L, 1L)).thenReturn(Optional.of(assignment));
         when(assignmentRepository.save(assignment)).thenReturn(assignment);
 
         AssignmentDTO dto = assignmentService.update(1L, request);
@@ -97,14 +112,10 @@ class AssignmentServiceTest {
     void updateAllowsPublishedAssignmentStarterCodeUpdate() {
         Assignment assignment = assignment(Assignment.Status.PUBLISHED);
         AssignmentUpdateRequest request = new AssignmentUpdateRequest(
-            null,
-            null,
-            "System.out.println(\"updated\");",
-            null,
-            null
+            null, null, "System.out.println(\"updated\");", null, null
         );
 
-        when(assignmentRepository.findById(1L)).thenReturn(Optional.of(assignment));
+        when(assignmentRepository.findByIdAndCollegeId(1L, 1L)).thenReturn(Optional.of(assignment));
         when(assignmentRepository.save(assignment)).thenReturn(assignment);
 
         AssignmentDTO dto = assignmentService.update(1L, request);
@@ -119,7 +130,7 @@ class AssignmentServiceTest {
         Instant updatedDueDate = Instant.parse("2026-07-01T10:30:00Z");
         AssignmentUpdateRequest request = new AssignmentUpdateRequest(null, null, null, updatedDueDate, null);
 
-        when(assignmentRepository.findById(1L)).thenReturn(Optional.of(assignment));
+        when(assignmentRepository.findByIdAndCollegeId(1L, 1L)).thenReturn(Optional.of(assignment));
         when(assignmentRepository.save(assignment)).thenReturn(assignment);
 
         AssignmentDTO dto = assignmentService.update(1L, request);
@@ -133,11 +144,9 @@ class AssignmentServiceTest {
         Assignment assignment = assignment(Assignment.Status.PUBLISHED);
         AssignmentUpdateRequest request = new AssignmentUpdateRequest(null, null, null, null, 120);
 
-        when(assignmentRepository.findById(1L)).thenReturn(Optional.of(assignment));
-        when(submissionRepository.existsByAssignmentIdAndStatusAndMarksGreaterThan(
-            1L,
-            Submission.Status.GRADED,
-            120
+        when(assignmentRepository.findByIdAndCollegeId(1L, 1L)).thenReturn(Optional.of(assignment));
+        when(submissionRepository.existsByAssignmentIdAndCollegeIdAndStatusAndMarksGreaterThan(
+            1L, 1L, Submission.Status.GRADED, 120
         )).thenReturn(false);
         when(assignmentRepository.save(assignment)).thenReturn(assignment);
 
@@ -152,11 +161,9 @@ class AssignmentServiceTest {
         Assignment assignment = assignment(Assignment.Status.PUBLISHED);
         AssignmentUpdateRequest request = new AssignmentUpdateRequest(null, null, null, null, 80);
 
-        when(assignmentRepository.findById(1L)).thenReturn(Optional.of(assignment));
-        when(submissionRepository.existsByAssignmentIdAndStatusAndMarksGreaterThan(
-            1L,
-            Submission.Status.GRADED,
-            80
+        when(assignmentRepository.findByIdAndCollegeId(1L, 1L)).thenReturn(Optional.of(assignment));
+        when(submissionRepository.existsByAssignmentIdAndCollegeIdAndStatusAndMarksGreaterThan(
+            1L, 1L, Submission.Status.GRADED, 80
         )).thenReturn(false);
         when(assignmentRepository.save(assignment)).thenReturn(assignment);
 
@@ -171,11 +178,9 @@ class AssignmentServiceTest {
         Assignment assignment = assignment(Assignment.Status.PUBLISHED);
         AssignmentUpdateRequest request = new AssignmentUpdateRequest(null, null, null, null, 70);
 
-        when(assignmentRepository.findById(1L)).thenReturn(Optional.of(assignment));
-        when(submissionRepository.existsByAssignmentIdAndStatusAndMarksGreaterThan(
-            1L,
-            Submission.Status.GRADED,
-            70
+        when(assignmentRepository.findByIdAndCollegeId(1L, 1L)).thenReturn(Optional.of(assignment));
+        when(submissionRepository.existsByAssignmentIdAndCollegeIdAndStatusAndMarksGreaterThan(
+            1L, 1L, Submission.Status.GRADED, 70
         )).thenReturn(true);
 
         ResponseStatusException exception = assertThrows(
@@ -192,7 +197,7 @@ class AssignmentServiceTest {
         Assignment assignment = assignment(Assignment.Status.DRAFT);
         AssignmentUpdateRequest request = new AssignmentUpdateRequest("Draft title", null, null, null, null);
 
-        when(assignmentRepository.findById(1L)).thenReturn(Optional.of(assignment));
+        when(assignmentRepository.findByIdAndCollegeId(1L, 1L)).thenReturn(Optional.of(assignment));
         when(assignmentRepository.save(assignment)).thenReturn(assignment);
 
         AssignmentDTO dto = assignmentService.update(1L, request);
@@ -202,10 +207,8 @@ class AssignmentServiceTest {
         assertEquals("class Main {}", dto.starterCode());
         assertEquals(Instant.parse("2026-06-30T09:00:00Z"), dto.dueDate());
         assertEquals(100, dto.maxScore());
-        verify(submissionRepository, never()).existsByAssignmentIdAndStatusAndMarksGreaterThan(
-            any(),
-            any(),
-            any()
+        verify(submissionRepository, never()).existsByAssignmentIdAndCollegeIdAndStatusAndMarksGreaterThan(
+            any(), any(), any(), any()
         );
     }
 
@@ -215,21 +218,25 @@ class AssignmentServiceTest {
 
         Section section = new Section();
         section.setId(20L);
-
-        Teacher teacher = new Teacher();
-        teacher.setId(30L);
+        section.setCollege(college);
 
         Assignment assignment = new Assignment();
         assignment.setId(1L);
+        assignment.setCollege(college);
         assignment.setTitle("Original title");
         assignment.setDescription("Original description");
         assignment.setStarterCode("class Main {}");
         assignment.setLanguage(language);
-        assignment.setSections(List.of(section));
         assignment.setTeacher(teacher);
         assignment.setDueDate(Instant.parse("2026-06-30T09:00:00Z"));
         assignment.setMaxScore(100);
         assignment.setStatus(status);
+
+        AssignmentSection link = new AssignmentSection();
+        link.setCollege(college);
+        link.setAssignment(assignment);
+        link.setSection(section);
+        assignment.setAssignmentSections(List.of(link));
         return assignment;
     }
 

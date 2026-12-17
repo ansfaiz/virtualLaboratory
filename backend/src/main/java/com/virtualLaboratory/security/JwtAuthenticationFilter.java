@@ -59,7 +59,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             try {
                 userDetails = userDetailsService.loadUserByUsername(username);
             } catch (UsernameNotFoundException | org.springframework.security.authentication.DisabledException ex) {
-                // User deleted or deactivated since the token was issued.
+                // User deleted, deactivated, college suspended, or Dean appointment revoked.
                 // Do not set authentication — the request proceeds as anonymous.
                 filterChain.doFilter(request, response);
                 return;
@@ -82,12 +82,15 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         if ("OPTIONS".equals(method)) {
             return true;
         }
+        if ("GET".equals(method)) {
+            return "/api/colleges/approved".equals(path) || "/api/colleges/approved/".equals(path);
+        }
         if (!"POST".equals(method)) {
             return false;
         }
         return "/api/auth/login".equals(path)
             || "/api/auth/login/".equals(path)
-            || "/api/users".equals(path)
-            || "/api/users/".equals(path);
+            || "/api/colleges/register".equals(path)
+            || "/api/colleges/register/".equals(path);
     }
 }

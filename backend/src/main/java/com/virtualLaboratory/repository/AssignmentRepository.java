@@ -8,23 +8,34 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.util.List;
+import java.util.Optional;
 
 public interface AssignmentRepository extends JpaRepository<Assignment, Long> {
-    List<Assignment> findByTeacherId(Long teacherId);
-    List<Assignment> findByTeacherIdAndStatus(Long teacherId, Assignment.Status status);
-    List<Assignment> findByStatus(Assignment.Status status);
-    List<Assignment> findBySectionsId(Long sectionId);
+
+    Optional<Assignment> findByIdAndCollegeId(Long id, Long collegeId);
+
+    List<Assignment> findByTeacherIdAndCollegeId(Long teacherId, Long collegeId);
+
     List<Assignment> findByLanguageId(Long languageId);
-    boolean existsByTeacherId(Long teacherId);
+
+    boolean existsByTeacherIdAndCollegeId(Long teacherId, Long collegeId);
+
+    @Query("SELECT DISTINCT asg.assignment FROM AssignmentSection asg WHERE asg.college.id = :collegeId AND asg.section.id = :sectionId")
+    List<Assignment> findBySectionIdAndCollegeId(@Param("sectionId") Long sectionId, @Param("collegeId") Long collegeId);
 
     @Query("""
         SELECT a FROM Assignment a
         LEFT JOIN a.teacher t
-        WHERE (:teacherId IS NULL OR t.id = :teacherId)
+        WHERE a.college.id = :collegeId
+          AND (:teacherId IS NULL OR t.id = :teacherId)
           AND (:status IS NULL OR a.status = :status)
-          AND (:sectionId IS NULL OR EXISTS (SELECT 1 FROM a.sections s WHERE s.id = :sectionId))
+          AND (:sectionId IS NULL OR EXISTS (
+              SELECT 1 FROM AssignmentSection asg
+              WHERE asg.assignment = a AND asg.section.id = :sectionId AND asg.college.id = :collegeId
+          ))
         """)
-    Page<Assignment> findFiltered(
+    Page<Assignment> findFilteredByCollegeId(
+        @Param("collegeId") Long collegeId,
         @Param("teacherId") Long teacherId,
         @Param("status") Assignment.Status status,
         @Param("sectionId") Long sectionId,

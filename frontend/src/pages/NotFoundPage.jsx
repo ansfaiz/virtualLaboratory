@@ -1,24 +1,16 @@
 import { Link } from 'react-router-dom'
 import { FlaskConical, ArrowLeft, Home } from 'lucide-react'
 import { useAuth } from '../context/useAuth'
-
-const ROLE_HOME = {
-  ADMIN:       '/admin',
-  TEACHER:     '/teacher',
-  STUDENT:     '/student',
-  Coordinator: '/admin',
-  Deen:        '/admin',
-}
+import { getRoleHomePath } from '../utils'
 
 export default function NotFoundPage() {
   const { user } = useAuth()
-  const homeRoute = user ? (ROLE_HOME[user.role] ?? '/') : '/'
+  const homeRoute = user ? getRoleHomePath(user) : '/'
 
   return (
     <div className="min-h-screen bg-[#F7F4EC] flex items-center justify-center p-6">
       <div className="w-full max-w-lg text-center">
 
-        {/* Logo */}
         <div className="flex items-center justify-center gap-3 mb-10">
           <div className="w-10 h-10 bg-[#A87950] rounded-xl flex items-center justify-center shadow-paper">
             <FlaskConical className="h-5 w-5 text-[#FFFEFA]" strokeWidth={2} />
@@ -26,7 +18,6 @@ export default function NotFoundPage() {
           <span className="font-serif text-lg text-[#40352B] font-bold">Virtual Laboratory</span>
         </div>
 
-        {/* 404 Display */}
         <div className="relative mb-6">
           <p className="font-serif text-[7.5rem] font-bold text-[#E5DCCB] leading-none select-none">
             404
@@ -40,7 +31,6 @@ export default function NotFoundPage() {
           </div>
         </div>
 
-        {/* Message */}
         <h1 className="font-serif text-2xl font-bold text-[#40352B] mb-3">
           Page Not Found
         </h1>
@@ -48,7 +38,6 @@ export default function NotFoundPage() {
           The page you&apos;re looking for doesn&apos;t exist or has been moved. Check the URL and try again.
         </p>
 
-        {/* Actions */}
         <div className="flex flex-col sm:flex-row gap-3 justify-center">
           <Link
             to={homeRoute}
@@ -66,7 +55,6 @@ export default function NotFoundPage() {
           </button>
         </div>
 
-        {/* Footer */}
         <p className="mt-12 text-xs text-[#817568]">
           Virtual Laboratory © {new Date().getFullYear()}
         </p>

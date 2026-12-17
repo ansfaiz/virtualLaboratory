@@ -1,27 +1,23 @@
 import { useState, useEffect } from 'react'
 import { useNavigate, useLocation, Link } from 'react-router-dom'
-import { FlaskConical, Eye, EyeOff, Lock, Mail, ArrowRight, CheckCircle2, BookOpen, ShieldCheck, Code2 } from 'lucide-react'
+import {
+  FlaskConical, Eye, EyeOff, Lock, Mail, ArrowRight,
+  CheckCircle2, BookOpen, ShieldCheck, Code2, Building2
+} from 'lucide-react'
 import { useAuth } from '../../context/useAuth'
 import { DEMO_MODE } from '../../services'
-
-// ─── Constants ────────────────────────────────────────────────────────────────
-
-const ROLE_ROUTES = {
-  ADMIN:   '/admin',
-  TEACHER: '/teacher',
-  STUDENT: '/student',
-}
+import { getRoleHomePath } from '../../utils'
 
 const SHOW_DEMO_QUICK_FILL = import.meta.env.DEV && DEMO_MODE
 
 const DEMO_ACCOUNTS = SHOW_DEMO_QUICK_FILL ? [
   {
-    label: 'Admin',
-    role: 'ADMIN',
+    label: 'Global Admin',
+    role: 'GLOBAL_ADMIN',
     email: 'admin@vlab.edu',
     password: 'Admin@123',
     dot: 'bg-walnut-500',
-    description: 'Platform & roster control',
+    description: 'Platform & college onboarding',
   },
   {
     label: 'Teacher',
@@ -43,24 +39,22 @@ const DEMO_ACCOUNTS = SHOW_DEMO_QUICK_FILL ? [
 
 const PILLARS = [
   { icon: Code2, label: 'Multi-language laboratory', sub: 'Write, compile, and test coursework in one workspace' },
-  { icon: BookOpen, label: 'Structured coursework', sub: 'Organized by academic batches, sections, and deadlines' },
-  { icon: ShieldCheck, label: 'Role-based academic portal', sub: 'Dedicated workflows for students, instructors, and administrators' },
+  { icon: BookOpen, label: 'Structured coursework', sub: 'Organized by college, academic batches, sections, and deadlines' },
+  { icon: ShieldCheck, label: 'Tenant-isolated academic portal', sub: 'Dedicated workspaces for Deans, instructors, students, and platform admins' },
 ]
-
-// ─── Component ────────────────────────────────────────────────────────────────
 
 export default function LoginPage() {
   const navigate = useNavigate()
   const { login } = useAuth()
   const location = useLocation()
 
-  const [form, setForm]               = useState({ email: '', password: '' })
+  const [form, setForm]                 = useState({ email: '', password: '' })
   const [showPassword, setShowPassword] = useState(false)
-  const [loading, setLoading]         = useState(false)
-  const [error, setError]             = useState('')
-  const [fieldErrors, setFieldErrors] = useState({})
-  const [activeDemo, setActiveDemo]   = useState(null)
-  const [registered, setRegistered]   = useState(false)
+  const [loading, setLoading]           = useState(false)
+  const [error, setError]               = useState('')
+  const [fieldErrors, setFieldErrors]   = useState({})
+  const [activeDemo, setActiveDemo]     = useState(null)
+  const [registered, setRegistered]     = useState(false)
 
   useEffect(() => {
     if (new URLSearchParams(location.search).get('registered') === '1') {
@@ -85,7 +79,7 @@ export default function LoginPage() {
     setLoading(true)
     try {
       const user = await login({ email: form.email.trim(), password: form.password })
-      navigate(ROLE_ROUTES[user.role] || '/student')
+      navigate(getRoleHomePath(user))
     } catch (err) {
       setError(err?.response?.data?.message || 'Invalid email or password. Please try again.')
     } finally {
@@ -102,14 +96,11 @@ export default function LoginPage() {
 
   return (
     <div className="min-h-screen bg-[#F7F4EC] flex flex-col lg:flex-row">
-
-      {/* ── Left Editorial / Library Panel ───────────────────────────────── */}
+      {/* Left Editorial / Library Panel */}
       <aside className="hidden lg:flex flex-col w-[46%] xl:w-[48%] bg-[#EEE8DA] text-[#40352B] p-12 xl:p-14 border-r border-[#E5DCCB] relative overflow-hidden">
-        {/* Subtle top light walnut accent rule */}
         <div className="absolute top-0 inset-x-0 h-1 bg-[#A87950]" />
 
         <div className="relative z-10 flex flex-col h-full justify-between">
-          {/* VLS Brand */}
           <div className="flex items-center gap-3.5">
             <div className="w-10 h-10 bg-[#A87950] rounded-xl flex items-center justify-center shadow-paper">
               <FlaskConical className="h-5 w-5 text-[#FFFEFA]" strokeWidth={2} />
@@ -124,7 +115,6 @@ export default function LoginPage() {
             </div>
           </div>
 
-          {/* Editorial Copy */}
           <div className="my-auto py-10 max-w-md">
             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#87947A] mb-4">
               University Coding Studio
@@ -136,7 +126,6 @@ export default function LoginPage() {
               Write, execute, and evaluate laboratory assignments in an academic environment built for clarity and focus.
             </p>
 
-            {/* Academic pillars */}
             <div className="mt-10 space-y-5">
               {PILLARS.map(({ icon: Icon, label, sub }) => (
                 <div key={label} className="flex items-start gap-3.5">
@@ -152,19 +141,16 @@ export default function LoginPage() {
             </div>
           </div>
 
-          {/* Footer citation */}
           <div className="pt-6 border-t border-[#E5DCCB] flex items-center justify-between text-xs text-[#817568]">
             <span>Virtual Laboratory System</span>
-            <span className="font-mono text-[#A87950]">VLS · Academic Edition</span>
+            <span className="font-mono text-[#A87950]">VLS · Multi-Tenant Edition</span>
           </div>
         </div>
       </aside>
 
-      {/* ── Right Authentication Panel ───────────────────────────────────── */}
+      {/* Right Authentication Panel */}
       <main className="flex-1 flex items-center justify-center p-5 sm:p-10">
         <div className="w-full max-w-[430px] animate-slide-up">
-
-          {/* Mobile / Tablet Header */}
           <div className="flex items-center gap-3 mb-8 lg:hidden">
             <div className="w-9 h-9 bg-[#A87950] rounded-xl flex items-center justify-center shadow-paper">
               <FlaskConical className="h-4 w-4 text-[#FFFEFA]" />
@@ -180,8 +166,6 @@ export default function LoginPage() {
           </div>
 
           <div className="bg-[#FFFEFA] rounded-2xl border border-[#E5DCCB] shadow-card p-6 sm:p-8">
-
-            {/* Heading */}
             <div className="mb-6">
               <h1 className="font-serif text-2xl sm:text-[1.75rem] font-bold text-[#40352B] tracking-tight">
                 Sign in to VLS
@@ -191,7 +175,6 @@ export default function LoginPage() {
               </p>
             </div>
 
-            {/* Quick demo account selector (dev + DEMO_MODE only) */}
             {SHOW_DEMO_QUICK_FILL && (
               <>
                 <div className="mb-6">
@@ -221,7 +204,6 @@ export default function LoginPage() {
                   </div>
                 </div>
 
-                {/* Divider */}
                 <div className="flex items-center gap-3 mb-5">
                   <div className="flex-1 h-px bg-[#E5DCCB]" />
                   <span className="text-[11px] text-[#817568] font-medium uppercase tracking-wider">Credentials</span>
@@ -231,17 +213,15 @@ export default function LoginPage() {
             )}
 
             <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-              {/* Registration success banner */}
               {registered && !error && (
                 <div className="flex items-center gap-2.5 p-3.5 rounded-xl bg-sage-50 border border-sage-200 animate-slide-up">
                   <CheckCircle2 className="h-4 w-4 text-sage-600 shrink-0" />
                   <p className="text-sm text-sage-700 leading-snug">
-                    Account created! Sign in below to continue.
+                    Registration recorded. Sign in once your account is active.
                   </p>
                 </div>
               )}
 
-              {/* Server / form error banner */}
               {error && (
                 <div className="flex items-start gap-2.5 p-3.5 rounded-xl bg-rose-50 border border-rose-200 animate-slide-up" role="alert">
                   <div className="w-1.5 h-1.5 rounded-full bg-rose-500 mt-1.5 shrink-0" />
@@ -249,7 +229,6 @@ export default function LoginPage() {
                 </div>
               )}
 
-              {/* Email */}
               <div className="space-y-1.5">
                 <label htmlFor="login-email" className="block text-xs font-semibold text-[#40352B] uppercase tracking-wide">
                   Email address
@@ -279,7 +258,6 @@ export default function LoginPage() {
                 )}
               </div>
 
-              {/* Password */}
               <div className="space-y-1.5">
                 <label htmlFor="login-password" className="block text-xs font-semibold text-[#40352B] uppercase tracking-wide">
                   Password
@@ -317,7 +295,6 @@ export default function LoginPage() {
                 )}
               </div>
 
-              {/* Submit */}
               <div className="pt-1">
                 <button
                   type="submit"
@@ -342,20 +319,26 @@ export default function LoginPage() {
               </div>
             </form>
 
-            {/* Sign up link */}
-            <p className="mt-6 text-center text-sm text-[#817568]">
-              New student?{' '}
-              <Link
-                to="/signup"
-                className="text-[#A87950] hover:underline font-semibold inline-flex items-center gap-1"
-              >
-                Create student account
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
-            </p>
+            <div className="mt-6 pt-5 border-t border-[#E5DCCB] space-y-2.5 text-center text-sm text-[#817568]">
+              <p>
+                Onboarding an institution?{' '}
+                <Link
+                  to="/register/college"
+                  className="text-[#A87950] hover:underline font-semibold inline-flex items-center gap-1"
+                >
+                  <Building2 className="h-3.5 w-3.5" />
+                  Register your college
+                </Link>
+              </p>
+              <p className="text-xs">
+                Student or teacher?{' '}
+                <Link to="/signup" className="text-[#40352B] hover:underline font-medium">
+                  View registration status
+                </Link>
+              </p>
+            </div>
           </div>
 
-          {/* Footer */}
           <p className="mt-6 text-center text-xs text-[#817568]">
             Virtual Laboratory &copy; {new Date().getFullYear()} · Academic Coding Platform
           </p>

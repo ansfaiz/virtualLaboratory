@@ -1,12 +1,13 @@
 package com.virtualLaboratory.dto.analytics;
 
-public record AdminAnalyticsDTO(
+public record DeanAnalyticsDTO(
+    Long collegeId,
+    String collegeName,
     long totalUsers,
     long totalTeachers,
     long totalStudents,
     long totalBatches,
     long totalSections,
-    long totalLanguages,
     long totalSubmissions
 ) {
 }

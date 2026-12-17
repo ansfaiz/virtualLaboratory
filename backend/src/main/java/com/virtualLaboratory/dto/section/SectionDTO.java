@@ -5,6 +5,7 @@ import java.util.List;
 
 public record SectionDTO(
     Long id,
+    Long collegeId,
     String name,
     Long batchId,
     Long teacherId,

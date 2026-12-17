@@ -4,6 +4,7 @@ import com.virtualLaboratory.dto.language.LanguageCreateRequest;
 import com.virtualLaboratory.dto.language.LanguageDTO;
 import com.virtualLaboratory.dto.language.LanguageUpdateRequest;
 import com.virtualLaboratory.entities.codingLaboratoryEntities.ProgrammingLanguage;
+import com.virtualLaboratory.exception.ConflictException;
 import com.virtualLaboratory.exception.ResourceNotFoundException;
 import com.virtualLaboratory.mapper.LanguageMapper;
 import com.virtualLaboratory.repository.AssignmentRepository;
@@ -43,6 +44,9 @@ public class LanguageService {
 
     @Transactional
     public LanguageDTO create(LanguageCreateRequest request) {
+        if (languageRepository.existsByNameIgnoreCaseAndVersionIgnoreCase(request.name().trim(), request.version().trim())) {
+            throw new ConflictException("Language with the same name and version already exists");
+        }
         ProgrammingLanguage language = languageMapper.toEntity(request);
         return languageMapper.toDto(languageRepository.save(language));
     }
@@ -51,6 +55,10 @@ public class LanguageService {
     public LanguageDTO update(Long id, LanguageUpdateRequest request) {
         ProgrammingLanguage language = languageRepository.findById(id)
             .orElseThrow(() -> new ResourceNotFoundException("Language not found"));
+        String nextVersion = request.version() != null ? request.version().trim() : language.getVersion();
+        if (languageRepository.existsByNameIgnoreCaseAndVersionIgnoreCaseAndIdNot(language.getName(), nextVersion, id)) {
+            throw new ConflictException("Language with the same name and version already exists");
+        }
         languageMapper.updateEntity(language, request);
         return languageMapper.toDto(languageRepository.save(language));
     }

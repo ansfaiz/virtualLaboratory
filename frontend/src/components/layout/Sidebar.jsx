@@ -2,22 +2,41 @@ import { NavLink } from 'react-router-dom'
 import {
   LayoutDashboard, Users, BookOpen, ClipboardList,
   Code2, BarChart3, LogOut, ChevronRight,
-  Layers, FileCode, Trophy, BookMarked, UsersRound, X, FlaskConical
+  Layers, FileCode, Trophy, BookMarked, Building2, X, FlaskConical, ShieldCheck, UserCheck
 } from 'lucide-react'
 import { useAuth } from '../../context/useAuth'
 import { Avatar } from '../ui/index.jsx'
-import { cn } from '../../utils'
+import { cn, hasCoordinatorAuthority } from '../../utils'
+
+const PORTAL_INDEX_PATHS = new Set([
+  '/global-admin',
+  '/dean',
+  '/coordinator',
+  '/teacher',
+  '/student',
+])
 
 const navConfig = {
-  ADMIN: [
+  GLOBAL_ADMIN: [
     { section: 'Overview', items: [
-      { to: '/admin', label: 'Dashboard', icon: LayoutDashboard },
+      { to: '/global-admin', label: 'Dashboard', icon: LayoutDashboard },
     ]},
-    { section: 'Management', items: [
-      { to: '/admin/users', label: 'Users', icon: Users },
-      { to: '/admin/batches', label: 'Batches', icon: Layers },
-      { to: '/admin/sections', label: 'Sections', icon: UsersRound },
-      { to: '/admin/languages', label: 'Languages', icon: Code2 },
+    { section: 'Platform', items: [
+      { to: '/global-admin/colleges', label: 'Colleges & Requests', icon: Building2 },
+      { to: '/global-admin/languages', label: 'Languages', icon: Code2 },
+    ]},
+  ],
+  DEAN: [
+    { section: 'Overview', items: [
+      { to: '/dean', label: 'Dashboard', icon: LayoutDashboard },
+    ]},
+    { section: 'College Management', items: [
+      { to: '/dean/users', label: 'User Directory', icon: Users },
+      { to: '/dean/batches', label: 'Batches', icon: Layers },
+    ]},
+    { section: 'Stage 3 Upcoming', items: [
+      { label: 'Registrations', icon: UserCheck, upcoming: true },
+      { label: 'Coordinators', icon: ShieldCheck, upcoming: true },
     ]},
   ],
   TEACHER: [
@@ -44,10 +63,17 @@ const navConfig = {
 
 export default function Sidebar({ collapsed, onToggle, mobileOpen = false, onCloseMobile }) {
   const { user, logout } = useAuth()
-  const rawRole = user?.role || 'STUDENT'
-  // Coordinator and Deen use admin nav
-  const role = ['Coordinator', 'Deen'].includes(rawRole) ? 'ADMIN' : rawRole
-  const nav = navConfig[role] || []
+  const role = user?.role || 'STUDENT'
+  const baseNav = navConfig[role] || []
+  const nav = hasCoordinatorAuthority(user)
+    ? [
+        ...baseNav,
+        {
+          section: 'Coordinator',
+          items: [{ to: '/coordinator', label: 'Coordinator Shell', icon: ShieldCheck }],
+        },
+      ]
+    : baseNav
 
   const sidebarContent = (isMobile = false) => {
     const isCompact = !isMobile && collapsed
@@ -63,8 +89,8 @@ export default function Sidebar({ collapsed, onToggle, mobileOpen = false, onClo
               <p className="font-serif text-base font-bold text-[#40352B] leading-none">
                 Virtual Lab
               </p>
-              <p className="text-[11px] font-medium text-[#A87950] leading-none mt-1 tracking-wide uppercase">
-                Academic Studio
+              <p className="text-[11px] font-medium text-[#A87950] leading-none mt-1 tracking-wide uppercase truncate">
+                {user?.collegeName || 'Academic Studio'}
               </p>
             </div>
           )}
@@ -97,30 +123,56 @@ export default function Sidebar({ collapsed, onToggle, mobileOpen = false, onClo
                 </p>
               )}
               <ul className="space-y-0.5">
-                {items.map(({ to, label, icon: Icon }) => (
-                  <li key={to}>
-                    <NavLink
-                      to={to}
-                      end={to === `/${role.toLowerCase()}`}
-                      onClick={() => isMobile && onCloseMobile?.()}
-                      className={({ isActive }) => cn(
-                        'flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-150',
-                        isCompact && 'justify-center px-2',
-                        isActive
-                          ? 'bg-[#FFFEFA] text-[#40352B] border border-[#E5DCCB] shadow-paper'
-                          : 'text-[#6F6255] hover:bg-[#F7F4EC]/80 hover:text-[#40352B] border border-transparent'
-                      )}
-                      title={isCompact ? label : undefined}
-                    >
-                      {({ isActive }) => (
-                        <>
-                          <Icon className={cn('shrink-0 h-[18px] w-[18px]', isActive ? 'text-[#A87950]' : 'text-[#817568]')} />
-                          {!isCompact && <span>{label}</span>}
-                        </>
-                      )}
-                    </NavLink>
-                  </li>
-                ))}
+                {items.map((item) => {
+                  const Icon = item.icon
+                  if (item.upcoming) {
+                    return (
+                      <li key={item.label}>
+                        <div
+                          className={cn(
+                            'flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-[#817568]/70 cursor-not-allowed select-none',
+                            isCompact && 'justify-center px-2'
+                          )}
+                          title={isCompact ? `${item.label} (Upcoming)` : 'Available in Stage 3'}
+                        >
+                          <Icon className="shrink-0 h-[18px] w-[18px] text-[#817568]/60" />
+                          {!isCompact && (
+                            <>
+                              <span className="flex-1 truncate">{item.label}</span>
+                              <span className="text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-[#E5DCCB]/70 text-[#817568]">
+                                Soon
+                              </span>
+                            </>
+                          )}
+                        </div>
+                      </li>
+                    )
+                  }
+                  return (
+                    <li key={item.to}>
+                      <NavLink
+                        to={item.to}
+                        end={PORTAL_INDEX_PATHS.has(item.to)}
+                        onClick={() => isMobile && onCloseMobile?.()}
+                        className={({ isActive }) => cn(
+                          'flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-150',
+                          isCompact && 'justify-center px-2',
+                          isActive
+                            ? 'bg-[#FFFEFA] text-[#40352B] border border-[#E5DCCB] shadow-paper'
+                            : 'text-[#6F6255] hover:bg-[#F7F4EC]/80 hover:text-[#40352B] border border-transparent'
+                        )}
+                        title={isCompact ? item.label : undefined}
+                      >
+                        {({ isActive }) => (
+                          <>
+                            <Icon className={cn('shrink-0 h-[18px] w-[18px]', isActive ? 'text-[#A87950]' : 'text-[#817568]')} />
+                            {!isCompact && <span>{item.label}</span>}
+                          </>
+                        )}
+                      </NavLink>
+                    </li>
+                  )
+                })}
               </ul>
             </div>
           ))}

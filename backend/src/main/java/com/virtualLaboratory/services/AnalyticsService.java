@@ -1,16 +1,28 @@
 package com.virtualLaboratory.services;
 
-import com.virtualLaboratory.dto.analytics.AdminAnalyticsDTO;
+import com.virtualLaboratory.dto.analytics.DeanAnalyticsDTO;
+import com.virtualLaboratory.dto.analytics.GlobalAdminAnalyticsDTO;
 import com.virtualLaboratory.dto.analytics.SectionAnalyticsDTO;
 import com.virtualLaboratory.dto.analytics.StudentAnalyticsDTO;
 import com.virtualLaboratory.dto.analytics.TeacherAnalyticsDTO;
+import com.virtualLaboratory.entities.College;
+import com.virtualLaboratory.entities.CollegeRegistrationRequest;
 import com.virtualLaboratory.entities.User;
+import com.virtualLaboratory.entities.academicStructureEntities.Section;
 import com.virtualLaboratory.entities.academics.Student;
 import com.virtualLaboratory.entities.academics.Teacher;
-import com.virtualLaboratory.entities.academicStructureEntities.Section;
 import com.virtualLaboratory.entities.codingLaboratoryEntities.Assignment;
 import com.virtualLaboratory.entities.codingLaboratoryEntities.Submission;
-import com.virtualLaboratory.repository.*;
+import com.virtualLaboratory.repository.AssignmentRepository;
+import com.virtualLaboratory.repository.BatchRepository;
+import com.virtualLaboratory.repository.CollegeRegistrationRequestRepository;
+import com.virtualLaboratory.repository.CollegeRepository;
+import com.virtualLaboratory.repository.ProgrammingLanguageRepository;
+import com.virtualLaboratory.repository.SectionRepository;
+import com.virtualLaboratory.repository.StudentRepository;
+import com.virtualLaboratory.repository.SubmissionRepository;
+import com.virtualLaboratory.repository.TeacherRepository;
+import com.virtualLaboratory.repository.UserRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,8 +30,11 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Service
@@ -32,6 +47,8 @@ public class AnalyticsService {
     private final ProgrammingLanguageRepository languageRepository;
     private final SubmissionRepository submissionRepository;
     private final AssignmentRepository assignmentRepository;
+    private final CollegeRepository collegeRepository;
+    private final CollegeRegistrationRequestRepository collegeRegistrationRequestRepository;
     private final CurrentUserService currentUserService;
 
     public AnalyticsService(UserRepository userRepository,
@@ -42,6 +59,8 @@ public class AnalyticsService {
                             ProgrammingLanguageRepository languageRepository,
                             SubmissionRepository submissionRepository,
                             AssignmentRepository assignmentRepository,
+                            CollegeRepository collegeRepository,
+                            CollegeRegistrationRequestRepository collegeRegistrationRequestRepository,
                             CurrentUserService currentUserService) {
         this.userRepository = userRepository;
         this.teacherRepository = teacherRepository;
@@ -51,41 +70,61 @@ public class AnalyticsService {
         this.languageRepository = languageRepository;
         this.submissionRepository = submissionRepository;
         this.assignmentRepository = assignmentRepository;
+        this.collegeRepository = collegeRepository;
+        this.collegeRegistrationRequestRepository = collegeRegistrationRequestRepository;
         this.currentUserService = currentUserService;
     }
 
     @Transactional(readOnly = true)
-    public AdminAnalyticsDTO getAdminAnalytics() {
-        return new AdminAnalyticsDTO(
-            userRepository.count(),
-            teacherRepository.count(),
-            studentRepository.count(),
-            batchRepository.count(),
-            sectionRepository.count(),
-            languageRepository.count(),
-            submissionRepository.count()
+    public GlobalAdminAnalyticsDTO getGlobalAdminAnalytics() {
+        return new GlobalAdminAnalyticsDTO(
+            collegeRepository.count(),
+            collegeRepository.countByStatus(College.Status.ACTIVE),
+            collegeRepository.countByStatus(College.Status.SUSPENDED),
+            collegeRegistrationRequestRepository.countByStatus(CollegeRegistrationRequest.Status.PENDING),
+            userRepository.countByRole(User.Role.GLOBAL_ADMIN),
+            userRepository.countByRole(User.Role.DEAN),
+            userRepository.countByRole(User.Role.TEACHER),
+            userRepository.countByRole(User.Role.STUDENT),
+            languageRepository.count()
+        );
+    }
+
+    @Transactional(readOnly = true)
+    public DeanAnalyticsDTO getDeanAnalytics() {
+        College college = currentUserService.requireCurrentCollege();
+        Long collegeId = college.getId();
+        return new DeanAnalyticsDTO(
+            collegeId,
+            college.getName(),
+            userRepository.countByCollegeId(collegeId),
+            teacherRepository.countByCollegeId(collegeId),
+            studentRepository.countByCollegeId(collegeId),
+            batchRepository.countByCollegeId(collegeId),
+            sectionRepository.countByCollegeId(collegeId),
+            submissionRepository.countByCollegeId(collegeId)
         );
     }
 
     @Transactional(readOnly = true)
     public TeacherAnalyticsDTO getTeacherAnalytics(Long sectionId) {
+        Long collegeId = currentUserService.requireCurrentCollegeId();
         Teacher teacher = currentUserService.getCurrentTeacher();
         if (sectionId != null) {
-            Section section = sectionRepository.findById(sectionId)
+            Section section = sectionRepository.findByIdAndCollegeId(sectionId, collegeId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Section not found"));
             if (section.getTeacher() == null || !section.getTeacher().getId().equals(teacher.getId())) {
                 throw new ResponseStatusException(HttpStatus.FORBIDDEN,
                     "Cannot access analytics for another teacher's section");
             }
         }
-        List<Assignment> assignments = assignmentRepository.findByTeacherId(teacher.getId());
+        List<Assignment> assignments = assignmentRepository.findByTeacherIdAndCollegeId(teacher.getId(), collegeId);
         if (sectionId != null) {
             assignments = assignments.stream()
-                .filter(a -> a.getSections() != null
-                    && a.getSections().stream().anyMatch(s -> s.getId().equals(sectionId)))
+                .filter(a -> a.getSections().stream().anyMatch(s -> s.getId().equals(sectionId)))
                 .collect(Collectors.toList());
         }
-        List<Submission> submissions = submissionRepository.findByAssignmentTeacherId(teacher.getId());
+        List<Submission> submissions = submissionRepository.findByAssignmentTeacherIdAndCollegeId(teacher.getId(), collegeId);
         if (sectionId != null) {
             submissions = submissions.stream()
                 .filter(submission -> submission.getStudent() != null
@@ -107,14 +146,15 @@ public class AnalyticsService {
 
     @Transactional(readOnly = true)
     public StudentAnalyticsDTO getStudentAnalytics() {
+        Long collegeId = currentUserService.requireCurrentCollegeId();
         Student student = currentUserService.getCurrentStudent();
-        List<Assignment> allAssignments = assignmentRepository.findBySectionsId(
-            student.getSection() != null ? student.getSection().getId() : -1L);
-        List<Assignment> publishedAssignments = allAssignments.stream()
-            .filter(a -> a.getStatus() == Assignment.Status.PUBLISHED)
-            .collect(Collectors.toList());
-        List<Submission> submissions = submissionRepository.findByStudentId(student.getId());
-        java.util.Set<Long> submittedAssignmentIds = submissions.stream()
+        List<Assignment> publishedAssignments = student.getSection() == null
+            ? List.of()
+            : assignmentRepository.findBySectionIdAndCollegeId(student.getSection().getId(), collegeId).stream()
+                .filter(a -> a.getStatus() == Assignment.Status.PUBLISHED)
+                .collect(Collectors.toList());
+        List<Submission> submissions = submissionRepository.findByStudentIdAndCollegeId(student.getId(), collegeId);
+        Set<Long> submittedAssignmentIds = submissions.stream()
             .filter(sub -> sub.getAssignment() != null)
             .map(sub -> sub.getAssignment().getId())
             .collect(Collectors.toSet());
@@ -124,20 +164,15 @@ public class AnalyticsService {
             .filter(a -> !submittedAssignmentIds.contains(a.getId()))
             .count();
         Double avgScore = computeAveragePercentage(submissions);
-        // streak and rank are not yet implemented; return null to avoid misleading zeros
         return new StudentAnalyticsDTO(pending, submitted, graded, avgScore, null, null);
     }
 
-    /**
-     * ADMIN: may access any section analytics.
-     * TEACHER: may only access analytics for sections they own (fixes F11).
-     */
     @Transactional(readOnly = true)
     public SectionAnalyticsDTO getSectionAnalytics(Long sectionId) {
-        Section section = sectionRepository.findById(sectionId)
+        Long collegeId = currentUserService.requireCurrentCollegeId();
+        Section section = sectionRepository.findByIdAndCollegeId(sectionId, collegeId)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Section not found"));
 
-        // Enforce section ownership for TEACHER
         User currentUser = currentUserService.getCurrentUser();
         if (currentUser.getRole() == User.Role.TEACHER) {
             Teacher teacher = currentUserService.getCurrentTeacher();
@@ -145,24 +180,24 @@ public class AnalyticsService {
                 throw new ResponseStatusException(HttpStatus.FORBIDDEN,
                     "Cannot access analytics for another teacher's section");
             }
-        } else if (currentUser.getRole() != User.Role.ADMIN) {
+        } else if (currentUser.getRole() != User.Role.DEAN) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied");
         }
 
-        List<Student> students = studentRepository.findBySectionId(sectionId);
-        List<Assignment> assignments = assignmentRepository.findBySectionsId(sectionId).stream()
+        List<Student> students = studentRepository.findBySectionIdAndCollegeId(sectionId, collegeId);
+        List<Assignment> assignments = assignmentRepository.findBySectionIdAndCollegeId(sectionId, collegeId).stream()
             .filter(assignment -> assignment.getStatus() == Assignment.Status.PUBLISHED)
             .collect(Collectors.toList());
 
         List<Long> assignmentIds = assignments.stream().map(Assignment::getId).toList();
         List<Submission> submissions = assignmentIds.isEmpty()
             ? List.of()
-            : submissionRepository.findByAssignmentIdInAndStudentSectionId(assignmentIds, sectionId);
+            : submissionRepository.findByAssignmentIdInAndStudentSectionIdAndCollegeId(collegeId, assignmentIds, sectionId);
 
-        java.util.Set<Long> sectionStudentIds = students.stream()
+        Set<Long> sectionStudentIds = students.stream()
             .map(Student::getId)
             .collect(Collectors.toSet());
-        java.util.Set<Long> publishedAssignmentIds = new java.util.HashSet<>(assignmentIds);
+        Set<Long> publishedAssignmentIds = new HashSet<>(assignmentIds);
 
         long uniqueCompletedPairs = submissions.stream()
             .filter(submission -> submission.getAssignment() != null && submission.getStudent() != null)
@@ -211,7 +246,7 @@ public class AnalyticsService {
     private Double computeAveragePercentage(List<Submission> submissions) {
         var stats = submissions.stream()
             .map(this::normalizedPercentage)
-            .filter(java.util.Objects::nonNull)
+            .filter(Objects::nonNull)
             .mapToDouble(Double::doubleValue)
             .average();
         return stats.isPresent() ? stats.getAsDouble() : null;
@@ -221,7 +256,7 @@ public class AnalyticsService {
         int[] counts = new int[5];
         submissions.stream()
             .map(this::normalizedPercentage)
-            .filter(java.util.Objects::nonNull)
+            .filter(Objects::nonNull)
             .forEach(pct -> counts[percentageBucketIndex(pct)]++);
         List<Integer> distribution = new ArrayList<>(5);
         for (int count : counts) {
@@ -235,7 +270,7 @@ public class AnalyticsService {
         long[] counts = new long[buckets.length];
         submissions.stream()
             .map(this::normalizedPercentage)
-            .filter(java.util.Objects::nonNull)
+            .filter(Objects::nonNull)
             .forEach(pct -> counts[percentageBucketIndex(pct)]++);
         List<SectionAnalyticsDTO.ScoreHistogramBucket> histogram = new ArrayList<>(buckets.length);
         for (int i = 0; i < buckets.length; i++) {

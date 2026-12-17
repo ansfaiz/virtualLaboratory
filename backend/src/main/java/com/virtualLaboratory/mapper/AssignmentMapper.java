@@ -6,16 +6,16 @@ import com.virtualLaboratory.entities.codingLaboratoryEntities.Assignment;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
-import java.util.stream.Collectors;
 
 @Component
 public class AssignmentMapper {
     public AssignmentDTO toDto(Assignment assignment) {
-        List<Long> sectionIds = assignment.getSections() != null
-            ? assignment.getSections().stream().map(Section::getId).collect(Collectors.toList())
-            : List.of();
+        List<Long> sectionIds = assignment.getSections().stream()
+            .map(Section::getId)
+            .toList();
         return new AssignmentDTO(
             assignment.getId(),
+            assignment.getCollege() != null ? assignment.getCollege().getId() : null,
             assignment.getTitle(),
             assignment.getDescription(),
             assignment.getStarterCode(),

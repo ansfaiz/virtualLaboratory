@@ -1,12 +1,8 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // services/index.js — Unified Service Exports
-//
-// PORTFOLIO MODE: All services use the mock layer for standalone demo.
-// To switch to the real Spring Boot backend, change DEMO_MODE to false.
-// When using the real backend ensure it's running on localhost:8080.
 // ─────────────────────────────────────────────────────────────────────────────
 
-export const DEMO_MODE = false  // ← set to true to use mock/demo backend
+export const DEMO_MODE = false
 
 import {
   mockAuthService,
@@ -21,18 +17,34 @@ import {
 
 import apiClient from './apiClient'
 
-// ─── Real API services (used when DEMO_MODE = false) ──────────────────────────
 const realAuthService = {
   login:  (credentials) => apiClient.post('/auth/login', credentials).then(r => r.data),
-  logout: ()             => apiClient.post('/auth/logout'),
-  me:     ()             => apiClient.get('/auth/me'),
+  logout: ()            => apiClient.post('/auth/logout'),
+  me:     ()            => apiClient.get('/auth/me'),
+}
+
+const realCollegeService = {
+  register:             (data)         => apiClient.post('/colleges/register', data),
+  getApproved:          (params)       => apiClient.get('/colleges/approved', { params }),
+  listRequests:         (params)       => apiClient.get('/admin/college-requests', { params }),
+  getRequest:           (id)           => apiClient.get(`/admin/college-requests/${id}`),
+  approveRequest:       (id)           => apiClient.put(`/admin/college-requests/${id}/approve`),
+  rejectRequest:        (id, data)     => apiClient.put(`/admin/college-requests/${id}/reject`, data),
+  listColleges:         (params)       => apiClient.get('/admin/colleges', { params }),
+  getCollege:           (id)           => apiClient.get(`/admin/colleges/${id}`),
+  suspendCollege:       (id, data)     => apiClient.put(`/admin/colleges/${id}/suspend`, data),
+  activateCollege:      (id)           => apiClient.put(`/admin/colleges/${id}/activate`),
+  listDeanAppointments: (id)           => apiClient.get(`/admin/colleges/${id}/dean-appointments`),
+  transferDean:         (id, data)     => apiClient.put(`/admin/colleges/${id}/dean/transfer`, data),
+  revokeDean:           (id)           => apiClient.put(`/admin/colleges/${id}/dean/revoke`),
+  updateDeanStatus:     (userId, data) => apiClient.put(`/admin/deans/${userId}/status`, data),
+  listGlobalAdmins:     ()             => apiClient.get('/admin/global-admins'),
+  updateGlobalAdminStatus: (userId, data) => apiClient.put(`/admin/global-admins/${userId}/status`, data),
 }
 
 const realUserService = {
   getAll:           (params)   => apiClient.get('/users', { params }),
   getById:          (id)       => apiClient.get(`/users/${id}`),
-  create:           (data)     => apiClient.post('/users', data),
-  createAdmin:      (data)     => apiClient.post('/users/admin', data),
   update:           (id, data) => apiClient.put(`/users/${id}`, data),
   updateMe:         (data)     => apiClient.put('/users/me', data),
   updateStatus:     (id, data) => apiClient.put(`/users/${id}/status`, data),
@@ -50,35 +62,35 @@ const realBatchService = {
 }
 
 const realSectionService = {
-  getAll:        (params)          => apiClient.get('/sections', { params }),
-  getById:       (id)              => apiClient.get(`/sections/${id}`),
-  create:        (data)            => apiClient.post('/sections', data),
-  update:        (id, data)        => apiClient.put(`/sections/${id}`, data),
-  delete:        (id)              => apiClient.delete(`/sections/${id}`),
-  getStudents:   (id)              => apiClient.get(`/sections/${id}/students`),
-  enrollStudent: (id, studentId)   => apiClient.post(`/sections/${id}/students/${studentId}`),
-  removeStudent: (id, studentId)   => apiClient.delete(`/sections/${id}/students/${studentId}`),
+  getAll:        (params)        => apiClient.get('/sections', { params }),
+  getById:       (id)            => apiClient.get(`/sections/${id}`),
+  create:        (data)          => apiClient.post('/sections', data),
+  update:        (id, data)      => apiClient.put(`/sections/${id}`, data),
+  delete:        (id)            => apiClient.delete(`/sections/${id}`),
+  getStudents:   (id)            => apiClient.get(`/sections/${id}/students`),
+  enrollStudent: (id, studentId) => apiClient.post(`/sections/${id}/students/${studentId}`),
+  removeStudent: (id, studentId) => apiClient.delete(`/sections/${id}/students/${studentId}`),
 }
 
 const realLanguageService = {
-  getAll:  ()           => apiClient.get('/languages'),
-  getById: (id)         => apiClient.get(`/languages/${id}`),
-  create:  (data)       => apiClient.post('/languages', data),
-  update:  (id, data)   => apiClient.put(`/languages/${id}`, data),
-  delete:  (id)         => apiClient.delete(`/languages/${id}`),
+  getAll:  ()         => apiClient.get('/languages'),
+  getById: (id)       => apiClient.get(`/languages/${id}`),
+  create:  (data)     => apiClient.post('/languages', data),
+  update:  (id, data) => apiClient.put(`/languages/${id}`, data),
+  delete:  (id)       => apiClient.delete(`/languages/${id}`),
 }
 
 const realAssignmentService = {
-  getAll:            (params)         => apiClient.get('/assignments', { params }),
-  getById:           (id)             => apiClient.get(`/assignments/${id}`),
-  create:            (data)           => apiClient.post('/assignments', data),
-  update:            (id, data)       => apiClient.put(`/assignments/${id}`, data),
-  delete:            (id)             => apiClient.delete(`/assignments/${id}`),
-  publish:           (id)             => apiClient.put(`/assignments/${id}/publish`),
-  getForStudent:     ()               => apiClient.get('/assignments/student'),
-  getSubmissions:    (id, params)     => apiClient.get(`/assignments/${id}/submissions`, { params }),
-  assignToSection:   (id, sectionId)  => apiClient.post(`/assignments/${id}/sections/${sectionId}`),
-  removeFromSection: (id, sectionId)  => apiClient.delete(`/assignments/${id}/sections/${sectionId}`),
+  getAll:            (params)        => apiClient.get('/assignments', { params }),
+  getById:           (id)            => apiClient.get(`/assignments/${id}`),
+  create:            (data)          => apiClient.post('/assignments', data),
+  update:            (id, data)      => apiClient.put(`/assignments/${id}`, data),
+  delete:            (id)            => apiClient.delete(`/assignments/${id}`),
+  publish:           (id)            => apiClient.put(`/assignments/${id}/publish`),
+  getForStudent:     ()              => apiClient.get('/assignments/student'),
+  getSubmissions:    (id, params)    => apiClient.get(`/assignments/${id}/submissions`, { params }),
+  assignToSection:   (id, sectionId) => apiClient.post(`/assignments/${id}/sections/${sectionId}`),
+  removeFromSection: (id, sectionId) => apiClient.delete(`/assignments/${id}/sections/${sectionId}`),
 }
 
 const realSubmissionService = {
@@ -91,14 +103,15 @@ const realSubmissionService = {
 }
 
 const realAnalyticsService = {
-  adminStats:         ()          => apiClient.get('/analytics/admin'),
+  globalAdminStats:   ()          => apiClient.get('/analytics/global-admin'),
+  deanStats:          ()          => apiClient.get('/analytics/dean'),
   teacherStats:       (params)    => apiClient.get('/analytics/teacher', { params }),
   studentStats:       ()          => apiClient.get('/analytics/student'),
   sectionPerformance: (sectionId) => apiClient.get(`/analytics/sections/${sectionId}`),
 }
 
-// ─── Exported Services ────────────────────────────────────────────────────────
 export const authService       = DEMO_MODE ? mockAuthService       : realAuthService
+export const collegeService    = realCollegeService
 export const userService       = DEMO_MODE ? mockUserService       : realUserService
 export const batchService      = DEMO_MODE ? mockBatchService      : realBatchService
 export const sectionService    = DEMO_MODE ? mockSectionService    : realSectionService

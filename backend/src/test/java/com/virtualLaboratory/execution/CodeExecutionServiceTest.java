@@ -6,6 +6,7 @@ import com.virtualLaboratory.entities.codingLaboratoryEntities.ProgrammingLangua
 import com.virtualLaboratory.exception.BadRequestException;
 import com.virtualLaboratory.exception.ResourceNotFoundException;
 import com.virtualLaboratory.repository.ProgrammingLanguageRepository;
+import com.virtualLaboratory.services.CurrentUserService;
 import com.virtualLaboratory.services.SubmissionService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -32,6 +33,9 @@ class CodeExecutionServiceTest {
 
     @Mock
     private CodeExecutionProvider executionProvider;
+
+    @Mock
+    private CurrentUserService currentUserService;
 
     private ExecutionProperties properties;
     private CodeExecutionService codeExecutionService;
@@ -196,8 +200,9 @@ class CodeExecutionServiceTest {
             "ok\n", "", 0, true, 15L, 512L, ExecutionStatus.COMPLETED, null
         ));
 
+        when(currentUserService.requireCurrentCollegeId()).thenReturn(1L);
         SubmissionService submissionService = new SubmissionService(
-            null, null, null, null, null, null, codeExecutionService
+            null, null, null, null, null, currentUserService, null, codeExecutionService
         );
         SubmissionRunResponse response = submissionService.run(
             new SubmissionRunRequest("print('ok')", 2L, "")
