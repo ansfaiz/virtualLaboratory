@@ -1,5 +1,5 @@
-import { useState, useRef, useEffect } from 'react'
-import { Bell, User, LogOut, ChevronRight, KeyRound, Menu, Building2 } from 'lucide-react'
+import { useState, useRef, useEffect, useCallback } from 'react'
+import { Bell, User, LogOut, ChevronRight, KeyRound, Menu, Building2, CheckCheck } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../../context/useAuth'
 import { Avatar, Badge } from '../ui/index.jsx'
@@ -7,8 +7,8 @@ import Modal from '../ui/Modal'
 import Button from '../ui/Button'
 import { Input } from '../forms'
 import { useToast } from '../ui/useToast'
-import { userService } from '../../services'
-import { ROLE_LABELS } from '../../utils'
+import { userService, notificationService } from '../../services'
+import { ROLE_LABELS, hasCoordinatorAuthority, timeAgo } from '../../utils'
 
 function useClickOutside(ref, handler) {
   useEffect(() => {
@@ -33,6 +33,11 @@ export default function Topbar({ title, onOpenMobileMenu }) {
   const [profileOpen, setProfileOpen]   = useState(false)
   const [notifOpen,   setNotifOpen]     = useState(false)
 
+  const [notifications, setNotifications]   = useState([])
+  const [unreadCount, setUnreadCount]       = useState(0)
+  const [notifLoading, setNotifLoading]     = useState(false)
+  const [notifError, setNotifError]         = useState('')
+
   const [editModal,     setEditModal]     = useState(false)
   const [passwordModal, setPasswordModal] = useState(false)
 
@@ -47,6 +52,60 @@ export default function Topbar({ title, onOpenMobileMenu }) {
   const notifRef   = useRef(null)
   useClickOutside(profileRef, () => setProfileOpen(false))
   useClickOutside(notifRef,   () => setNotifOpen(false))
+
+  const fetchNotifications = useCallback(async () => {
+    setNotifLoading(true)
+    setNotifError('')
+    try {
+      const res = await notificationService.list({ page: 0, size: 12 })
+      const data = res?.data
+      setNotifications(Array.isArray(data?.items) ? data.items : [])
+      setUnreadCount(Number(data?.unreadCount ?? 0))
+    } catch {
+      setNotifError('Could not load notifications')
+    } finally {
+      setNotifLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    fetchNotifications()
+  }, [fetchNotifications])
+
+  const handleToggleNotifs = () => {
+    const nextOpen = !notifOpen
+    setNotifOpen(nextOpen)
+    setProfileOpen(false)
+    if (nextOpen) {
+      fetchNotifications()
+    }
+  }
+
+  const handleNotificationClick = async (item) => {
+    if (!item.read) {
+      try {
+        await notificationService.markRead(item.id)
+        setNotifications(prev => prev.map(n => n.id === item.id ? { ...n, read: true } : n))
+        setUnreadCount(c => Math.max(0, c - 1))
+      } catch {
+        // Ignore silent failure on mark read before navigation
+      }
+    }
+    setNotifOpen(false)
+    if (item.actionUrl) {
+      navigate(item.actionUrl)
+    }
+  }
+
+  const handleMarkAllRead = async () => {
+    try {
+      await notificationService.markAllRead()
+      setNotifications(prev => prev.map(n => ({ ...n, read: true })))
+      setUnreadCount(0)
+    } catch (e) {
+      toast(e?.response?.data?.message || 'Could not mark notifications read', 'error')
+    }
+  }
 
   const openEditModal = () => {
     setEditForm({ name: user?.name ?? '', email: user?.email ?? '' })
@@ -140,21 +199,71 @@ export default function Topbar({ title, onOpenMobileMenu }) {
             <button
               type="button"
               aria-label="Notifications"
-              onClick={() => { setNotifOpen(v => !v); setProfileOpen(false) }}
+              onClick={handleToggleNotifs}
               className="p-2 rounded-lg hover:bg-[#F1EBDD] text-[#817568] hover:text-[#40352B] transition-colors relative">
               <Bell className="h-4 w-4" />
+              {unreadCount > 0 && (
+                <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-[#A87950] text-[#FFFEFA] text-[10px] font-bold flex items-center justify-center">
+                  {unreadCount > 99 ? '99+' : unreadCount}
+                </span>
+              )}
             </button>
 
             {notifOpen && (
-              <div className="absolute right-0 top-full mt-2 w-80 bg-[#FFFEFA] rounded-2xl shadow-card-hover border border-[#E5DCCB] overflow-hidden animate-slide-up z-50">
+              <div className="absolute right-0 top-full mt-2 w-80 sm:w-96 bg-[#FFFEFA] rounded-2xl shadow-card-hover border border-[#E5DCCB] overflow-hidden animate-slide-up z-50">
                 <div className="flex items-center justify-between px-4 py-3 border-b border-[#E5DCCB] bg-[#F1EBDD]/50">
-                  <h3 className="text-sm font-semibold text-[#40352B]">Notifications</h3>
+                  <h3 className="text-sm font-semibold text-[#40352B]">
+                    Notifications {unreadCount > 0 ? `(${unreadCount})` : ''}
+                  </h3>
+                  {unreadCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={handleMarkAllRead}
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#A87950] hover:underline"
+                    >
+                      <CheckCheck className="h-3.5 w-3.5" />
+                      Mark all read
+                    </button>
+                  )}
                 </div>
-                <div className="py-10 px-4 text-center">
-                  <Bell className="h-6 w-6 text-[#A87950] mx-auto mb-2 opacity-70" />
-                  <p className="text-sm font-medium text-[#40352B]">No notifications yet</p>
-                  <p className="text-xs text-[#817568] mt-1">Updates will appear here once notifications are enabled.</p>
-                </div>
+
+                {notifError ? (
+                  <div className="py-8 px-4 text-center text-xs text-rose-600">{notifError}</div>
+                ) : notifLoading && notifications.length === 0 ? (
+                  <div className="py-8 px-4 text-center text-xs text-[#817568]">Loading notifications…</div>
+                ) : notifications.length === 0 ? (
+                  <div className="py-10 px-4 text-center">
+                    <Bell className="h-6 w-6 text-[#A87950] mx-auto mb-2 opacity-70" />
+                    <p className="text-sm font-medium text-[#40352B]">No notifications yet</p>
+                    <p className="text-xs text-[#817568] mt-1">Updates will appear here as activity happens.</p>
+                  </div>
+                ) : (
+                  <div className="max-h-80 overflow-y-auto divide-y divide-[#E5DCCB]/70">
+                    {notifications.map(item => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => handleNotificationClick(item)}
+                        className={`w-full text-left px-4 py-3 transition-colors hover:bg-[#F7F4EC] ${
+                          !item.read ? 'bg-[#F1EBDD]/35' : ''
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <p className={`text-xs font-semibold ${!item.read ? 'text-[#40352B]' : 'text-[#6F6255]'}`}>
+                            {item.title}
+                          </p>
+                          {!item.read && (
+                            <span className="w-2 h-2 rounded-full bg-[#A87950] shrink-0 mt-1" />
+                          )}
+                        </div>
+                        <p className="text-xs text-[#817568] mt-1 leading-relaxed">{item.message}</p>
+                        {item.createdAt && (
+                          <p className="text-[10px] text-[#A87950] mt-1">{timeAgo(item.createdAt)}</p>
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -174,10 +283,13 @@ export default function Topbar({ title, onOpenMobileMenu }) {
               <Avatar name={user?.name} size="sm" />
               <div className="hidden md:block text-left">
                 <p className="text-sm font-medium text-[#40352B] leading-none">{user?.name}</p>
-                <div className="mt-1">
+                <div className="mt-1 flex items-center gap-1">
                   <Badge variant={ROLE_BADGE[user?.role] || 'default'}>
                     {roleLabel}
                   </Badge>
+                  {hasCoordinatorAuthority(user) && (
+                    <Badge variant="default">Coordinator</Badge>
+                  )}
                 </div>
               </div>
               <ChevronRight className={`h-3.5 w-3.5 text-[#817568] transition-transform hidden md:block ${profileOpen ? 'rotate-90' : ''}`} />

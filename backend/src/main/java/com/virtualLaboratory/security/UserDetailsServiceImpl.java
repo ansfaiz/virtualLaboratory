@@ -2,6 +2,7 @@ package com.virtualLaboratory.security;
 
 import com.virtualLaboratory.entities.College;
 import com.virtualLaboratory.entities.User;
+import com.virtualLaboratory.repository.CoordinatorAppointmentRepository;
 import com.virtualLaboratory.repository.DeanAppointmentRepository;
 import com.virtualLaboratory.repository.UserRepository;
 import com.virtualLaboratory.services.EmailReservationService;
@@ -15,6 +16,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -22,11 +24,14 @@ import java.util.Set;
 public class UserDetailsServiceImpl implements UserDetailsService {
     private final UserRepository userRepository;
     private final DeanAppointmentRepository deanAppointmentRepository;
+    private final CoordinatorAppointmentRepository coordinatorAppointmentRepository;
 
     public UserDetailsServiceImpl(UserRepository userRepository,
-                                  DeanAppointmentRepository deanAppointmentRepository) {
+                                  DeanAppointmentRepository deanAppointmentRepository,
+                                  CoordinatorAppointmentRepository coordinatorAppointmentRepository) {
         this.userRepository = userRepository;
         this.deanAppointmentRepository = deanAppointmentRepository;
+        this.coordinatorAppointmentRepository = coordinatorAppointmentRepository;
     }
 
     @Override
@@ -64,8 +69,15 @@ public class UserDetailsServiceImpl implements UserDetailsService {
             authorities.add(new SimpleGrantedAuthority("ROLE_" + user.getRole().name()));
         }
 
-        // Stage 2 prepares Coordinator authority infrastructure; active appointments start in Stage 3.
-        Set<Long> coordinatorDepartmentIds = Set.of();
+        Set<Long> coordinatorBatchIds = Set.of();
+        if (user.getRole() == User.Role.TEACHER && college != null) {
+            List<Long> activeBatchIds = coordinatorAppointmentRepository
+                .findActiveBatchIdsByTeacherIdAndCollegeId(user.getId(), college.getId());
+            if (!activeBatchIds.isEmpty()) {
+                coordinatorBatchIds = new LinkedHashSet<>(activeBatchIds);
+                authorities.add(new SimpleGrantedAuthority("ROLE_COORDINATOR"));
+            }
+        }
 
         return new VlsUserDetails(
             user.getId(),
@@ -75,7 +87,7 @@ public class UserDetailsServiceImpl implements UserDetailsService {
             user.getRole(),
             user.getAccountStatus(),
             collegeStatus,
-            coordinatorDepartmentIds,
+            coordinatorBatchIds,
             authorities,
             user.currentTokenVersion(),
             true

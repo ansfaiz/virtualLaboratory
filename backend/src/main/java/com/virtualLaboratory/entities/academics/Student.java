@@ -3,6 +3,7 @@ package com.virtualLaboratory.entities.academics;
 import com.virtualLaboratory.entities.College;
 import com.virtualLaboratory.entities.User;
 import com.virtualLaboratory.entities.academicStructureEntities.Batch;
+import com.virtualLaboratory.entities.academicStructureEntities.Department;
 import com.virtualLaboratory.entities.academicStructureEntities.Section;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -39,6 +40,13 @@ public class Student {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "college_id", nullable = false)
     private College college;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "department_id", nullable = false)
+    private Department department;
+
+    @Column(name = "roll_number", nullable = false, length = 64)
+    private String rollNumber;
 
     @ManyToOne
     @JoinColumn(name = "section_id")

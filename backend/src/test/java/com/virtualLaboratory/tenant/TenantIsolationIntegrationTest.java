@@ -6,6 +6,7 @@ import com.virtualLaboratory.entities.DeanAppointment;
 import com.virtualLaboratory.entities.EmailReservation;
 import com.virtualLaboratory.entities.User;
 import com.virtualLaboratory.entities.academicStructureEntities.Batch;
+import com.virtualLaboratory.entities.academicStructureEntities.Department;
 import com.virtualLaboratory.entities.academicStructureEntities.Section;
 import com.virtualLaboratory.entities.academics.Student;
 import com.virtualLaboratory.entities.academics.Teacher;
@@ -18,6 +19,7 @@ import com.virtualLaboratory.repository.AssignmentSectionRepository;
 import com.virtualLaboratory.repository.BatchRepository;
 import com.virtualLaboratory.repository.CollegeRepository;
 import com.virtualLaboratory.repository.DeanAppointmentRepository;
+import com.virtualLaboratory.repository.DepartmentRepository;
 import com.virtualLaboratory.repository.EmailReservationRepository;
 import com.virtualLaboratory.repository.ProgrammingLanguageRepository;
 import com.virtualLaboratory.repository.SectionRepository;
@@ -66,6 +68,7 @@ class TenantIsolationIntegrationTest {
     @Autowired private UserRepository userRepository;
     @Autowired private CollegeRepository collegeRepository;
     @Autowired private DeanAppointmentRepository deanAppointmentRepository;
+    @Autowired private DepartmentRepository departmentRepository;
     @Autowired private EmailReservationRepository reservationRepository;
     @Autowired private EmailReservationService emailReservationService;
     @Autowired private BatchRepository batchRepository;
@@ -125,6 +128,7 @@ class TenantIsolationIntegrationTest {
             sectionRepository.deleteAll();
             batchRepository.deleteAll();
             teacherRepository.deleteAll();
+            departmentRepository.deleteAll();
             deanAppointmentRepository.deleteAll();
             languageRepository.deleteAll();
             reservationRepository.deleteAll();
@@ -323,6 +327,13 @@ class TenantIsolationIntegrationTest {
         col.setApprovedAt(Instant.now());
         col = collegeRepository.save(col);
 
+        Department dept = new Department();
+        dept.setCollege(col);
+        dept.setName("Department " + suffix);
+        dept.setCode("DEPT-" + suffix.toUpperCase());
+        dept.setActive(true);
+        dept = departmentRepository.save(dept);
+
         User dean = createUser("dean." + suffix + "@test.com", "Dean " + suffix, User.Role.DEAN, col);
         DeanAppointment da = new DeanAppointment();
         da.setCollege(col);
@@ -337,6 +348,8 @@ class TenantIsolationIntegrationTest {
         Teacher teacher = new Teacher();
         teacher.setUser(teacherUser);
         teacher.setCollege(col);
+        teacher.setDepartment(dept);
+        teacher.setEmployeeId("EMP-" + suffix.toUpperCase());
         teacher = teacherRepository.save(teacher);
 
         Batch batch = new Batch();
@@ -357,6 +370,8 @@ class TenantIsolationIntegrationTest {
         Student student = new Student();
         student.setUser(studentUser);
         student.setCollege(col);
+        student.setDepartment(dept);
+        student.setRollNumber("ROLL-" + suffix.toUpperCase());
         student.setBatch(batch);
         student.setSection(section);
         student = studentRepository.save(student);

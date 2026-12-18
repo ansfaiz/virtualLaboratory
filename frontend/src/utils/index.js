@@ -36,8 +36,8 @@ export const roleColor = {
 export function hasCoordinatorAuthority(user) {
   return Boolean(
     user &&
-    Array.isArray(user.coordinatorDepartmentIds) &&
-    user.coordinatorDepartmentIds.length > 0
+    Array.isArray(user.coordinatorBatchIds) &&
+    user.coordinatorBatchIds.length > 0
   )
 }
 

@@ -8,6 +8,9 @@ public record DeanAnalyticsDTO(
     long totalStudents,
     long totalBatches,
     long totalSections,
-    long totalSubmissions
+    long totalSubmissions,
+    long pendingRegistrations,
+    long totalDepartments,
+    long activeCoordinators
 ) {
 }

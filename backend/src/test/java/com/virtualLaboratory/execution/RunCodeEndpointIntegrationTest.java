@@ -3,10 +3,12 @@ package com.virtualLaboratory.execution;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.virtualLaboratory.entities.College;
 import com.virtualLaboratory.entities.User;
+import com.virtualLaboratory.entities.academicStructureEntities.Department;
 import com.virtualLaboratory.entities.academics.Student;
 import com.virtualLaboratory.entities.academics.Teacher;
 import com.virtualLaboratory.entities.codingLaboratoryEntities.ProgrammingLanguage;
 import com.virtualLaboratory.repository.CollegeRepository;
+import com.virtualLaboratory.repository.DepartmentRepository;
 import com.virtualLaboratory.repository.ProgrammingLanguageRepository;
 import com.virtualLaboratory.repository.StudentRepository;
 import com.virtualLaboratory.repository.SubmissionRepository;
@@ -40,6 +42,7 @@ class RunCodeEndpointIntegrationTest {
     @Autowired ObjectMapper objectMapper;
     @Autowired UserRepository userRepository;
     @Autowired CollegeRepository collegeRepository;
+    @Autowired DepartmentRepository departmentRepository;
     @Autowired StudentRepository studentRepository;
     @Autowired TeacherRepository teacherRepository;
     @Autowired ProgrammingLanguageRepository languageRepository;
@@ -72,6 +75,13 @@ class RunCodeEndpointIntegrationTest {
         college.setApprovedAt(Instant.now());
         college = collegeRepository.save(college);
 
+        Department department = new Department();
+        department.setCollege(college);
+        department.setName("Exec CS");
+        department.setCode("EXEC-CS");
+        department.setActive(true);
+        department = departmentRepository.save(department);
+
         User studentUser = new User();
         studentUser.setCollege(college);
         studentUser.setEmail("exec.student@test.com");
@@ -84,6 +94,8 @@ class RunCodeEndpointIntegrationTest {
         Student student = new Student();
         student.setUser(studentUser);
         student.setCollege(college);
+        student.setDepartment(department);
+        student.setRollNumber("ROLL-EXEC-1");
         studentRepository.save(student);
 
         User teacherUser = new User();
@@ -98,6 +110,8 @@ class RunCodeEndpointIntegrationTest {
         Teacher teacher = new Teacher();
         teacher.setUser(teacherUser);
         teacher.setCollege(college);
+        teacher.setDepartment(department);
+        teacher.setEmployeeId("EMP-EXEC-1");
         teacherRepository.save(teacher);
 
         activeLanguage = new ProgrammingLanguage();

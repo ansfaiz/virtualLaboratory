@@ -6,6 +6,7 @@ import com.virtualLaboratory.entities.DeanAppointment;
 import com.virtualLaboratory.entities.EmailReservation;
 import com.virtualLaboratory.entities.User;
 import com.virtualLaboratory.entities.academicStructureEntities.Batch;
+import com.virtualLaboratory.entities.academicStructureEntities.Department;
 import com.virtualLaboratory.entities.academicStructureEntities.Section;
 import com.virtualLaboratory.entities.academics.Student;
 import com.virtualLaboratory.entities.academics.Teacher;
@@ -18,6 +19,7 @@ import com.virtualLaboratory.repository.AssignmentSectionRepository;
 import com.virtualLaboratory.repository.BatchRepository;
 import com.virtualLaboratory.repository.CollegeRepository;
 import com.virtualLaboratory.repository.DeanAppointmentRepository;
+import com.virtualLaboratory.repository.DepartmentRepository;
 import com.virtualLaboratory.repository.ProgrammingLanguageRepository;
 import com.virtualLaboratory.repository.SectionRepository;
 import com.virtualLaboratory.repository.StudentRepository;
@@ -63,6 +65,7 @@ class RemediationSecurityTest {
     @Autowired UserRepository userRepository;
     @Autowired CollegeRepository collegeRepository;
     @Autowired DeanAppointmentRepository deanAppointmentRepository;
+    @Autowired DepartmentRepository departmentRepository;
     @Autowired EmailReservationService emailReservationService;
     @Autowired TeacherRepository teacherRepository;
     @Autowired StudentRepository studentRepository;
@@ -78,6 +81,7 @@ class RemediationSecurityTest {
 
     private User globalAdminUser;
     private College college;
+    private Department department;
     private User deanUser;
     private Teacher teacherA;
     private Teacher teacherB;
@@ -109,6 +113,13 @@ class RemediationSecurityTest {
         college.setApprovedAt(Instant.now());
         college = collegeRepository.save(college);
 
+        department = new Department();
+        department.setCollege(college);
+        department.setName("Computer Science");
+        department.setCode("CSE");
+        department.setActive(true);
+        department = departmentRepository.save(department);
+
         deanUser = createUser("dean.rem@test.com", "Dean Rem", User.Role.DEAN, college);
         DeanAppointment da = new DeanAppointment();
         da.setCollege(college);
@@ -123,12 +134,16 @@ class RemediationSecurityTest {
         teacherA = new Teacher();
         teacherA.setUser(teacherAUser);
         teacherA.setCollege(college);
+        teacherA.setDepartment(department);
+        teacherA.setEmployeeId("EMP-REM-A");
         teacherA = teacherRepository.save(teacherA);
 
         User teacherBUser = createUser("teacherb@test.com", "Teacher B", User.Role.TEACHER, college);
         teacherB = new Teacher();
         teacherB.setUser(teacherBUser);
         teacherB.setCollege(college);
+        teacherB.setDepartment(department);
+        teacherB.setEmployeeId("EMP-REM-B");
         teacherB = teacherRepository.save(teacherB);
 
         batch = new Batch();
@@ -163,6 +178,8 @@ class RemediationSecurityTest {
         studentA = new Student();
         studentA.setUser(studentUser);
         studentA.setCollege(college);
+        studentA.setDepartment(department);
+        studentA.setRollNumber("ROLL-REM-A");
         studentA.setBatch(batch);
         studentA.setSection(sectionB);
         studentA = studentRepository.save(studentA);
@@ -470,6 +487,8 @@ class RemediationSecurityTest {
         Student cleanStudent = new Student();
         cleanStudent.setUser(cleanStudentUser);
         cleanStudent.setCollege(college);
+        cleanStudent.setDepartment(department);
+        cleanStudent.setRollNumber("ROLL-REM-CLEAN");
         studentRepository.save(cleanStudent);
 
         mockMvc.perform(delete("/api/users/" + cleanStudentUser.getId())
@@ -683,6 +702,8 @@ class RemediationSecurityTest {
         Student student2 = new Student();
         student2.setUser(student2User);
         student2.setCollege(college);
+        student2.setDepartment(department);
+        student2.setRollNumber("ROLL-REM-B2");
         student2.setBatch(batch);
         student2.setSection(sectionB);
         student2 = studentRepository.save(student2);

@@ -112,6 +112,7 @@ public class SectionService {
 
     @Transactional
     public SectionDTO create(SectionCreateRequest request) {
+        assertSectionWritesEnabled();
         College college = currentUserService.requireCurrentCollege();
         Batch batch = batchRepository.findByIdAndCollegeId(request.batchId(), college.getId())
             .orElseThrow(() -> new ResourceNotFoundException("Batch not found"));
@@ -128,6 +129,7 @@ public class SectionService {
 
     @Transactional
     public SectionDTO update(Long id, SectionUpdateRequest request) {
+        assertSectionWritesEnabled();
         Long collegeId = currentUserService.requireCurrentCollegeId();
         Section section = sectionRepository.findByIdAndCollegeId(id, collegeId)
             .orElseThrow(() -> new ResourceNotFoundException("Section not found"));
@@ -144,6 +146,7 @@ public class SectionService {
 
     @Transactional
     public void delete(Long id) {
+        assertSectionWritesEnabled();
         Long collegeId = currentUserService.requireCurrentCollegeId();
         Section section = sectionRepository.findByIdAndCollegeId(id, collegeId)
             .orElseThrow(() -> new ResourceNotFoundException("Section not found"));
@@ -169,6 +172,7 @@ public class SectionService {
 
     @Transactional
     public void enrollStudent(Long sectionId, Long studentId) {
+        assertSectionWritesEnabled();
         Long collegeId = currentUserService.requireCurrentCollegeId();
         Section section = sectionRepository.findByIdAndCollegeId(sectionId, collegeId)
             .orElseThrow(() -> new ResourceNotFoundException("Section not found"));
@@ -187,6 +191,7 @@ public class SectionService {
 
     @Transactional
     public void unenrollStudent(Long sectionId, Long studentId) {
+        assertSectionWritesEnabled();
         Long collegeId = currentUserService.requireCurrentCollegeId();
         sectionRepository.findByIdAndCollegeId(sectionId, collegeId)
             .orElseThrow(() -> new ResourceNotFoundException("Section not found"));
@@ -196,6 +201,13 @@ public class SectionService {
             student.setSection(null);
             studentRepository.save(student);
         }
+    }
+
+    private static void assertSectionWritesEnabled() {
+        throw new ResponseStatusException(
+            HttpStatus.FORBIDDEN,
+            "Section management opens in Stage 4 with Batch-scoped subject allocations"
+        );
     }
 
     private void assertCanAccessSection(Section section) {

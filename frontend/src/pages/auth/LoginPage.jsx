@@ -51,7 +51,7 @@ export default function LoginPage() {
   const [form, setForm]                 = useState({ email: '', password: '' })
   const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading]           = useState(false)
-  const [error, setError]               = useState('')
+  const [error, setError]               = useState(null)
   const [fieldErrors, setFieldErrors]   = useState({})
   const [activeDemo, setActiveDemo]     = useState(null)
   const [registered, setRegistered]     = useState(false)
@@ -72,16 +72,64 @@ export default function LoginPage() {
     return Object.keys(errs).length === 0
   }
 
+  const mapAuthError = (err) => {
+    const data = err?.response?.data
+    const code = data?.code
+    if (code === 'ACCOUNT_PENDING_APPROVAL') {
+      return {
+        tone: 'amber',
+        title: 'Pending Dean Approval',
+        message: 'Your registration is awaiting review by your College Dean.',
+        showPendingLink: true,
+      }
+    }
+    if (code === 'ACCOUNT_REJECTED') {
+      return {
+        tone: 'rose',
+        title: 'Registration Rejected',
+        message: data?.rejectionReason
+          ? `Reason: ${data.rejectionReason}`
+          : (data?.message || 'Your registration request was rejected by your College Dean.'),
+      }
+    }
+    if (code === 'ACCOUNT_INACTIVE') {
+      return {
+        tone: 'amber',
+        title: 'Account Inactive',
+        message: data?.message || 'Your account has been deactivated. Contact your College Dean.',
+      }
+    }
+    if (code === 'COLLEGE_SUSPENDED') {
+      return {
+        tone: 'rose',
+        title: 'Institution Suspended',
+        message: data?.message || 'Your institution is currently suspended.',
+      }
+    }
+    if (code === 'NO_ACTIVE_DEAN_APPOINTMENT') {
+      return {
+        tone: 'rose',
+        title: 'No Active Dean Appointment',
+        message: data?.message || 'No active Dean appointment found for your account.',
+      }
+    }
+    return {
+      tone: 'rose',
+      title: null,
+      message: data?.message || 'Invalid email or password. Please try again.',
+    }
+  }
+
   const handleSubmit = async (e) => {
     e.preventDefault()
-    setError('')
+    setError(null)
     if (!validate()) return
     setLoading(true)
     try {
       const user = await login({ email: form.email.trim(), password: form.password })
       navigate(getRoleHomePath(user))
     } catch (err) {
-      setError(err?.response?.data?.message || 'Invalid email or password. Please try again.')
+      setError(mapAuthError(err))
     } finally {
       setLoading(false)
     }
@@ -90,7 +138,7 @@ export default function LoginPage() {
   const fillDemo = (acc) => {
     setForm({ email: acc.email, password: acc.password })
     setActiveDemo(acc.role)
-    setError('')
+    setError(null)
     setFieldErrors({})
   }
 
@@ -223,9 +271,24 @@ export default function LoginPage() {
               )}
 
               {error && (
-                <div className="flex items-start gap-2.5 p-3.5 rounded-xl bg-rose-50 border border-rose-200 animate-slide-up" role="alert">
-                  <div className="w-1.5 h-1.5 rounded-full bg-rose-500 mt-1.5 shrink-0" />
-                  <p className="text-sm text-rose-700 leading-snug">{error}</p>
+                <div
+                  className={`flex items-start gap-2.5 p-3.5 rounded-xl border animate-slide-up ${
+                    error.tone === 'amber'
+                      ? 'bg-amber-50 border-amber-200 text-amber-800'
+                      : 'bg-rose-50 border-rose-200 text-rose-700'
+                  }`}
+                  role="alert"
+                >
+                  <div className={`w-1.5 h-1.5 rounded-full mt-1.5 shrink-0 ${error.tone === 'amber' ? 'bg-amber-500' : 'bg-rose-500'}`} />
+                  <div className="text-sm leading-snug space-y-1">
+                    {error.title && <p className="font-semibold">{error.title}</p>}
+                    <p>{error.message}</p>
+                    {error.showPendingLink && (
+                      <Link to="/pending-approval" className="inline-block text-xs font-semibold underline">
+                        View approval details →
+                      </Link>
+                    )}
+                  </div>
                 </div>
               )}
 
@@ -332,8 +395,8 @@ export default function LoginPage() {
               </p>
               <p className="text-xs">
                 Student or teacher?{' '}
-                <Link to="/signup" className="text-[#40352B] hover:underline font-medium">
-                  View registration status
+                <Link to="/register" className="text-[#40352B] hover:underline font-medium">
+                  Create an account
                 </Link>
               </p>
             </div>

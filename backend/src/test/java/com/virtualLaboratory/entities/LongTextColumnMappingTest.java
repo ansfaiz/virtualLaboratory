@@ -1,5 +1,6 @@
 package com.virtualLaboratory.entities;
 
+import com.virtualLaboratory.entities.academicStructureEntities.Department;
 import com.virtualLaboratory.entities.academics.Student;
 import com.virtualLaboratory.entities.academics.Teacher;
 import com.virtualLaboratory.entities.codingLaboratoryEntities.Assignment;
@@ -7,6 +8,7 @@ import com.virtualLaboratory.entities.codingLaboratoryEntities.ProgrammingLangua
 import com.virtualLaboratory.entities.codingLaboratoryEntities.Submission;
 import com.virtualLaboratory.repository.AssignmentRepository;
 import com.virtualLaboratory.repository.CollegeRepository;
+import com.virtualLaboratory.repository.DepartmentRepository;
 import com.virtualLaboratory.repository.ProgrammingLanguageRepository;
 import com.virtualLaboratory.repository.StudentRepository;
 import com.virtualLaboratory.repository.SubmissionRepository;
@@ -29,6 +31,7 @@ class LongTextColumnMappingTest {
 
     @Autowired private UserRepository userRepository;
     @Autowired private CollegeRepository collegeRepository;
+    @Autowired private DepartmentRepository departmentRepository;
     @Autowired private TeacherRepository teacherRepository;
     @Autowired private StudentRepository studentRepository;
     @Autowired private ProgrammingLanguageRepository languageRepository;
@@ -55,6 +58,13 @@ class LongTextColumnMappingTest {
         college.setApprovedAt(Instant.now());
         college = collegeRepository.save(college);
 
+        Department department = new Department();
+        department.setCollege(college);
+        department.setName("LT CS");
+        department.setCode("LT-CS");
+        department.setActive(true);
+        department = departmentRepository.save(department);
+
         User teacherUser = new User();
         teacherUser.setCollege(college);
         teacherUser.setFullName("Teacher LT");
@@ -67,6 +77,8 @@ class LongTextColumnMappingTest {
         Teacher teacher = new Teacher();
         teacher.setUser(teacherUser);
         teacher.setCollege(college);
+        teacher.setDepartment(department);
+        teacher.setEmployeeId("EMP-LT-1");
         teacher = teacherRepository.save(teacher);
 
         User studentUser = new User();
@@ -81,6 +93,8 @@ class LongTextColumnMappingTest {
         Student student = new Student();
         student.setUser(studentUser);
         student.setCollege(college);
+        student.setDepartment(department);
+        student.setRollNumber("ROLL-LT-1");
         student = studentRepository.save(student);
 
         ProgrammingLanguage language = new ProgrammingLanguage();

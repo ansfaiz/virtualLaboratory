@@ -6,6 +6,7 @@ import com.virtualLaboratory.entities.DeanAppointment;
 import com.virtualLaboratory.entities.EmailReservation;
 import com.virtualLaboratory.entities.User;
 import com.virtualLaboratory.entities.academicStructureEntities.Batch;
+import com.virtualLaboratory.entities.academicStructureEntities.Department;
 import com.virtualLaboratory.entities.academicStructureEntities.Section;
 import com.virtualLaboratory.entities.academics.Student;
 import com.virtualLaboratory.entities.academics.Teacher;
@@ -20,6 +21,7 @@ import com.virtualLaboratory.repository.AssignmentSectionRepository;
 import com.virtualLaboratory.repository.BatchRepository;
 import com.virtualLaboratory.repository.CollegeRepository;
 import com.virtualLaboratory.repository.DeanAppointmentRepository;
+import com.virtualLaboratory.repository.DepartmentRepository;
 import com.virtualLaboratory.repository.EmailReservationRepository;
 import com.virtualLaboratory.repository.ProgrammingLanguageRepository;
 import com.virtualLaboratory.repository.SectionRepository;
@@ -74,6 +76,7 @@ class Stage1StabilizationTest {
     @Autowired private UserRepository userRepository;
     @Autowired private CollegeRepository collegeRepository;
     @Autowired private DeanAppointmentRepository deanAppointmentRepository;
+    @Autowired private DepartmentRepository departmentRepository;
     @Autowired private EmailReservationRepository emailReservationRepository;
     @Autowired private EmailReservationService emailReservationService;
     @Autowired private TeacherRepository teacherRepository;
@@ -118,6 +121,13 @@ class Stage1StabilizationTest {
             college.setApprovedAt(Instant.now());
             college = collegeRepository.save(college);
 
+            Department department = new Department();
+            department.setCollege(college);
+            department.setName("St1 CS");
+            department.setCode("ST1-CS");
+            department.setActive(true);
+            department = departmentRepository.save(department);
+
             deanUser = createUser("st1.dean@test.com", "St1 Dean", User.Role.DEAN, college);
             DeanAppointment da = new DeanAppointment();
             da.setCollege(college);
@@ -134,6 +144,8 @@ class Stage1StabilizationTest {
             teacher = new Teacher();
             teacher.setUser(teacherUser);
             teacher.setCollege(college);
+            teacher.setDepartment(department);
+            teacher.setEmployeeId("EMP-ST1-1");
             teacher = teacherRepository.save(teacher);
 
             batch = new Batch();
@@ -153,6 +165,8 @@ class Stage1StabilizationTest {
             student = new Student();
             student.setUser(studentUser);
             student.setCollege(college);
+            student.setDepartment(department);
+            student.setRollNumber("ROLL-ST1-1");
             student.setBatch(batch);
             student.setSection(section);
             student = studentRepository.save(student);
@@ -213,6 +227,7 @@ class Stage1StabilizationTest {
             sectionRepository.deleteAll();
             batchRepository.deleteAll();
             teacherRepository.deleteAll();
+            departmentRepository.deleteAll();
             deanAppointmentRepository.deleteAll();
             languageRepository.deleteAll();
             emailReservationRepository.deleteAll();

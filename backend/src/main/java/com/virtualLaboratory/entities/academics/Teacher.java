@@ -2,6 +2,7 @@ package com.virtualLaboratory.entities.academics;
 
 import com.virtualLaboratory.entities.College;
 import com.virtualLaboratory.entities.User;
+import com.virtualLaboratory.entities.academicStructureEntities.Department;
 import com.virtualLaboratory.entities.academicStructureEntities.Section;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -40,6 +41,16 @@ public class Teacher {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "college_id", nullable = false)
     private College college;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "department_id", nullable = false)
+    private Department department;
+
+    @Column(name = "employee_id", nullable = false, length = 64)
+    private String employeeId;
+
+    @Column(length = 80)
+    private String designation;
 
     @OneToMany(mappedBy = "teacher")
     private List<Section> sections;

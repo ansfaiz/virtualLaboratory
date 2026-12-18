@@ -58,3 +58,6 @@ VLS_Backend_Verification_Report.md
 /Users/cortane/Desktop/project_Full_stack/virtualLaboratory/backend/src/main/resources/.env
 VLS_Product_Vision_and_Requirements_v1.pdf
 docs
+.graphifyignore
+graphify-out/
+.cbmignore

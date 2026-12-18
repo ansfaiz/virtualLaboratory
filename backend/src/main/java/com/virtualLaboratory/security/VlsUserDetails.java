@@ -16,7 +16,7 @@ public class VlsUserDetails extends User {
     private final Role baseRole;
     private final AccountStatus accountStatus;
     private final College.Status collegeStatus;
-    private final Set<Long> coordinatorDepartmentIds;
+    private final Set<Long> coordinatorBatchIds;
     private final int tokenVersion;
 
     public VlsUserDetails(Long userId,
@@ -26,7 +26,7 @@ public class VlsUserDetails extends User {
                           Role baseRole,
                           AccountStatus accountStatus,
                           College.Status collegeStatus,
-                          Set<Long> coordinatorDepartmentIds,
+                          Set<Long> coordinatorBatchIds,
                           Collection<? extends GrantedAuthority> authorities,
                           int tokenVersion,
                           boolean enabled) {
@@ -36,8 +36,8 @@ public class VlsUserDetails extends User {
         this.baseRole = baseRole;
         this.accountStatus = accountStatus;
         this.collegeStatus = collegeStatus;
-        this.coordinatorDepartmentIds = coordinatorDepartmentIds != null
-            ? Collections.unmodifiableSet(coordinatorDepartmentIds)
+        this.coordinatorBatchIds = coordinatorBatchIds != null
+            ? Collections.unmodifiableSet(coordinatorBatchIds)
             : Set.of();
         this.tokenVersion = tokenVersion;
     }
@@ -62,8 +62,8 @@ public class VlsUserDetails extends User {
         return collegeStatus;
     }
 
-    public Set<Long> getCoordinatorDepartmentIds() {
-        return coordinatorDepartmentIds;
+    public Set<Long> getCoordinatorBatchIds() {
+        return coordinatorBatchIds;
     }
 
     public int getTokenVersion() {

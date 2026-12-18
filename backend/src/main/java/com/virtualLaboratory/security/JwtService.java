@@ -46,9 +46,9 @@ public class JwtService {
             if (vls.getBaseRole() != null) {
                 claims.put("role", vls.getBaseRole().name());
             }
-            claims.put("coordDeptIds", List.copyOf(vls.getCoordinatorDepartmentIds()));
+            claims.put("coordBatchIds", List.copyOf(vls.getCoordinatorBatchIds()));
         } else {
-            claims.put("coordDeptIds", List.of());
+            claims.put("coordBatchIds", List.of());
         }
 
         return Jwts.builder()
@@ -81,8 +81,8 @@ public class JwtService {
         return claim != null ? claim.toString() : null;
     }
 
-    public List<Long> extractCoordinatorDepartmentIds(String token) {
-        Object claim = extractAllClaims(token).get("coordDeptIds");
+    public List<Long> extractCoordinatorBatchIds(String token) {
+        Object claim = extractAllClaims(token).get("coordBatchIds");
         if (claim instanceof Collection<?> col) {
             return col.stream()
                 .filter(Number.class::isInstance)

@@ -29,11 +29,17 @@ function isPublicAuthRequest(config) {
   const rawUrl = (config?.url || '').split('?')[0]
   const path = rawUrl.startsWith('/api/') ? rawUrl.slice(4) : rawUrl
   if (method === 'GET') {
-    return path === '/colleges/approved' || path === '/colleges/approved/'
+    return path === '/colleges/approved'
+      || path === '/colleges/approved/'
+      || /^\/colleges\/[^/]+\/departments\/?$/.test(path)
   }
   if (method !== 'POST') return false
   return path === '/auth/login'
     || path === '/auth/logout'
+    || path === '/auth/register'
+    || path === '/auth/register/'
+    || path === '/users'
+    || path === '/users/'
     || path === '/colleges/register'
     || path === '/colleges/register/'
 }

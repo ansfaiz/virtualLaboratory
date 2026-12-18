@@ -17,6 +17,8 @@ import com.virtualLaboratory.exception.BadRequestException;
 import com.virtualLaboratory.exception.ConflictException;
 import com.virtualLaboratory.exception.ResourceNotFoundException;
 import com.virtualLaboratory.mapper.UserMapper;
+import com.virtualLaboratory.notifications.NotificationEvent;
+import com.virtualLaboratory.notifications.NotificationPort;
 import com.virtualLaboratory.repository.AssignmentRepository;
 import com.virtualLaboratory.repository.CollegeRegistrationRequestRepository;
 import com.virtualLaboratory.repository.CollegeRepository;
@@ -52,6 +54,7 @@ public class GlobalAdminCollegeService {
     private final EmailReservationService emailReservationService;
     private final PasswordEncoder passwordEncoder;
     private final UserMapper userMapper;
+    private final NotificationPort notificationPort;
 
     public GlobalAdminCollegeService(CollegeRepository collegeRepository,
                                      CollegeRegistrationRequestRepository requestRepository,
@@ -65,7 +68,8 @@ public class GlobalAdminCollegeService {
                                      CurrentUserService currentUserService,
                                      EmailReservationService emailReservationService,
                                      PasswordEncoder passwordEncoder,
-                                     UserMapper userMapper) {
+                                     UserMapper userMapper,
+                                     NotificationPort notificationPort) {
         this.collegeRepository = collegeRepository;
         this.requestRepository = requestRepository;
         this.deanAppointmentRepository = deanAppointmentRepository;
@@ -79,6 +83,7 @@ public class GlobalAdminCollegeService {
         this.emailReservationService = emailReservationService;
         this.passwordEncoder = passwordEncoder;
         this.userMapper = userMapper;
+        this.notificationPort = notificationPort;
     }
 
     @Transactional(readOnly = true)
@@ -173,6 +178,16 @@ public class GlobalAdminCollegeService {
         req.setReviewedAt(now);
         req.setApprovedCollege(savedCollege);
         requestRepository.save(req);
+
+        notificationPort.publish(new NotificationEvent(
+            savedCollege.getId(),
+            savedDean.getId(),
+            NotificationEvent.COLLEGE_APPROVED,
+            "College Approved",
+            savedCollege.getName() + " has been approved. Create your college departments to open Student & Teacher registration.",
+            "/dean/departments",
+            "college-approved:" + savedCollege.getId() + ":dean:" + savedDean.getId()
+        ));
 
         return toCollegeDto(savedCollege, savedAppointment);
     }

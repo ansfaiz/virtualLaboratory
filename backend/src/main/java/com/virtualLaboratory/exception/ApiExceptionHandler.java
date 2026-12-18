@@ -26,6 +26,7 @@ import org.springframework.web.servlet.NoHandlerFoundException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 
@@ -34,6 +35,18 @@ public class ApiExceptionHandler {
     private static final Logger log = LoggerFactory.getLogger(ApiExceptionHandler.class);
 
     // ── Security exceptions ──────────────────────────────────────────────────
+
+    @ExceptionHandler(AccountStatusAuthException.class)
+    public ResponseEntity<Map<String, String>> handleAccountStatusAuth(AccountStatusAuthException ex) {
+        Map<String, String> body = new LinkedHashMap<>();
+        body.put("error", HttpStatus.UNAUTHORIZED.getReasonPhrase());
+        body.put("message", ex.getMessage());
+        body.put("code", ex.getErrorCode());
+        if (ex.getRejectionReason() != null && !ex.getRejectionReason().isBlank()) {
+            body.put("rejectionReason", ex.getRejectionReason());
+        }
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(body);
+    }
 
     @ExceptionHandler(BadCredentialsException.class)
     public ResponseEntity<Map<String, String>> handleBadCredentials(BadCredentialsException ex) {

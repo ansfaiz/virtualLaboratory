@@ -2,7 +2,9 @@ package com.virtualLaboratory.controllers;
 
 import com.virtualLaboratory.dto.user.PasswordChangeRequest;
 import com.virtualLaboratory.dto.user.PasswordResetRequest;
+import com.virtualLaboratory.dto.user.RegistrationResponse;
 import com.virtualLaboratory.dto.user.SelfProfileUpdateRequest;
+import com.virtualLaboratory.dto.user.UserCreateRequest;
 import com.virtualLaboratory.dto.user.UserDTO;
 import com.virtualLaboratory.dto.user.UserStatusUpdateRequest;
 import com.virtualLaboratory.dto.user.UserUpdateRequest;
@@ -23,7 +25,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 @RequestMapping("/api/users")
@@ -36,14 +37,11 @@ public class UserController {
     }
 
     /**
-     * Disabled during Stage 2 until Stage 3 implements approved-college Student/Teacher signup.
+     * Public Student/Teacher registration creating PENDING_APPROVAL accounts without issuing JWTs.
      */
     @PostMapping({ "", "/" })
-    public ResponseEntity<Void> createUserDisabled() {
-        throw new ResponseStatusException(
-            HttpStatus.FORBIDDEN,
-            "Public Student and Teacher registration opens in Stage 3 after college onboarding"
-        );
+    public ResponseEntity<RegistrationResponse> registerUser(@Valid @RequestBody UserCreateRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(userService.registerPublicUser(request));
     }
 
     /** DEAN-only: list users belonging to the authenticated Dean's college. */

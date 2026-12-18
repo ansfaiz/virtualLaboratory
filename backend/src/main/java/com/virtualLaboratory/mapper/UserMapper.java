@@ -11,6 +11,19 @@ import java.util.List;
 public class UserMapper {
 
     public UserDTO toDto(User user, Long batchId) {
+        return toDto(user, batchId, List.of(), null, null, null, null, null, false);
+    }
+
+    public UserDTO toDto(
+            User user,
+            Long batchId,
+            List<Long> coordinatorBatchIds,
+            Long departmentId,
+            String departmentName,
+            String rollNumber,
+            String employeeId,
+            String designation,
+            boolean includeReviewMetadata) {
         College college = user.getCollege();
         return new UserDTO(
             user.getId(),
@@ -22,7 +35,14 @@ public class UserMapper {
             college != null ? college.getId() : null,
             college != null ? college.getName() : null,
             batchId,
-            List.of()
+            coordinatorBatchIds != null ? coordinatorBatchIds : List.of(),
+            departmentId,
+            departmentName,
+            rollNumber,
+            employeeId,
+            designation,
+            includeReviewMetadata ? user.getRejectionReason() : null,
+            includeReviewMetadata ? user.getReviewedAt() : null
         );
     }
 }

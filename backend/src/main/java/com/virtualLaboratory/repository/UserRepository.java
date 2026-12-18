@@ -10,6 +10,8 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -59,6 +61,12 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     long countByCollegeIdAndRole(Long collegeId, User.Role role);
 
+    long countByCollegeIdAndRoleInAndAccountStatus(
+        Long collegeId,
+        Collection<User.Role> roles,
+        User.AccountStatus accountStatus
+    );
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT u FROM User u WHERE u.role = :role AND u.accountStatus = :accountStatus ORDER BY u.id ASC")
     List<User> findByRoleAndAccountStatusForUpdate(
@@ -69,4 +77,43 @@ public interface UserRepository extends JpaRepository<User, Long> {
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("UPDATE User u SET u.tokenVersion = u.tokenVersion + 1 WHERE u.college.id = :collegeId")
     int incrementTokenVersionByCollegeId(@Param("collegeId") Long collegeId);
+
+    boolean existsByReviewedById(Long reviewedById);
+
+    @Query("""
+        SELECT u FROM User u
+        LEFT JOIN Student s ON s.id = u.id
+        LEFT JOIN Teacher t ON t.id = u.id
+        WHERE u.college.id = :collegeId
+          AND u.role IN :roles
+          AND (:status IS NULL OR u.accountStatus = :status)
+          AND (:departmentId IS NULL OR s.department.id = :departmentId OR t.department.id = :departmentId)
+          AND (:q IS NULL OR :q = ''
+               OR LOWER(u.fullName) LIKE LOWER(CONCAT('%', :q, '%'))
+               OR LOWER(u.email) LIKE LOWER(CONCAT('%', :q, '%'))
+               OR LOWER(s.rollNumber) LIKE LOWER(CONCAT('%', :q, '%'))
+               OR LOWER(t.employeeId) LIKE LOWER(CONCAT('%', :q, '%')))
+        ORDER BY u.createdAt DESC, u.id DESC
+        """)
+    Page<User> searchRegistrations(
+        @Param("collegeId") Long collegeId,
+        @Param("roles") Collection<User.Role> roles,
+        @Param("status") User.AccountStatus status,
+        @Param("departmentId") Long departmentId,
+        @Param("q") String q,
+        Pageable pageable
+    );
+
+    @Query("""
+        SELECT u FROM User u
+        WHERE u.accountStatus = :status
+          AND u.role IN :roles
+          AND COALESCE(u.reviewedAt, u.updatedAt) < :cutoff
+        ORDER BY u.id ASC
+        """)
+    List<User> findExpiredRejectedRegistrations(
+        @Param("status") User.AccountStatus status,
+        @Param("roles") Collection<User.Role> roles,
+        @Param("cutoff") Instant cutoff
+    );
 }

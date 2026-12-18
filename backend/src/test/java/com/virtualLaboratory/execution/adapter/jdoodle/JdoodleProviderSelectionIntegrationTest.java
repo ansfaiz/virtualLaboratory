@@ -3,6 +3,7 @@ package com.virtualLaboratory.execution.adapter.jdoodle;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.virtualLaboratory.entities.College;
 import com.virtualLaboratory.entities.User;
+import com.virtualLaboratory.entities.academicStructureEntities.Department;
 import com.virtualLaboratory.entities.academics.Student;
 import com.virtualLaboratory.entities.codingLaboratoryEntities.ProgrammingLanguage;
 import com.virtualLaboratory.execution.CodeExecutionProvider;
@@ -10,6 +11,7 @@ import com.virtualLaboratory.execution.ExecutionConfig;
 import com.virtualLaboratory.execution.ExecutionProperties;
 import com.virtualLaboratory.execution.adapter.UnavailableExecutionProvider;
 import com.virtualLaboratory.repository.CollegeRepository;
+import com.virtualLaboratory.repository.DepartmentRepository;
 import com.virtualLaboratory.repository.ProgrammingLanguageRepository;
 import com.virtualLaboratory.repository.StudentRepository;
 import com.virtualLaboratory.repository.SubmissionRepository;
@@ -79,6 +81,7 @@ class JdoodleProviderSelectionIntegrationTest {
     @Autowired CodeExecutionProvider activeProvider;
     @Autowired MockRestServiceServer mockJdoodleServer;
     @Autowired CollegeRepository collegeRepository;
+    @Autowired DepartmentRepository departmentRepository;
     @Autowired UserRepository userRepository;
     @Autowired StudentRepository studentRepository;
     @Autowired ProgrammingLanguageRepository languageRepository;
@@ -109,6 +112,13 @@ class JdoodleProviderSelectionIntegrationTest {
         college.setApprovedAt(Instant.now());
         college = collegeRepository.save(college);
 
+        Department department = new Department();
+        department.setCollege(college);
+        department.setName("JD CS");
+        department.setCode("JD-CS");
+        department.setActive(true);
+        department = departmentRepository.save(department);
+
         User studentUser = new User();
         studentUser.setCollege(college);
         studentUser.setEmail("jdoodle.student@test.com");
@@ -121,6 +131,8 @@ class JdoodleProviderSelectionIntegrationTest {
         Student student = new Student();
         student.setUser(studentUser);
         student.setCollege(college);
+        student.setDepartment(department);
+        student.setRollNumber("ROLL-JD-1");
         studentRepository.save(student);
 
         pythonLanguage = new ProgrammingLanguage();

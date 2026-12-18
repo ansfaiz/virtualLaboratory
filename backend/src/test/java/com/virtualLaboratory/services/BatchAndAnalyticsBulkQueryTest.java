@@ -15,6 +15,8 @@ import com.virtualLaboratory.repository.AssignmentRepository;
 import com.virtualLaboratory.repository.BatchRepository;
 import com.virtualLaboratory.repository.CollegeRegistrationRequestRepository;
 import com.virtualLaboratory.repository.CollegeRepository;
+import com.virtualLaboratory.repository.CoordinatorAppointmentRepository;
+import com.virtualLaboratory.repository.DepartmentRepository;
 import com.virtualLaboratory.repository.ProgrammingLanguageRepository;
 import com.virtualLaboratory.repository.SectionRepository;
 import com.virtualLaboratory.repository.StudentRepository;
@@ -56,6 +58,8 @@ class BatchAndAnalyticsBulkQueryTest {
     @Mock private AssignmentRepository assignmentRepository;
     @Mock private CollegeRepository collegeRepository;
     @Mock private CollegeRegistrationRequestRepository collegeRegistrationRequestRepository;
+    @Mock private DepartmentRepository departmentRepository;
+    @Mock private CoordinatorAppointmentRepository coordinatorAppointmentRepository;
     @Mock private CurrentUserService currentUserService;
 
     @Test
@@ -142,7 +146,8 @@ class BatchAndAnalyticsBulkQueryTest {
         AnalyticsService analyticsService = new AnalyticsService(
             userRepository, teacherRepository, studentRepository, batchRepository,
             sectionRepository, languageRepository, submissionRepository, assignmentRepository,
-            collegeRepository, collegeRegistrationRequestRepository, currentUserService
+            collegeRepository, collegeRegistrationRequestRepository,
+            departmentRepository, coordinatorAppointmentRepository, currentUserService
         );
 
         SectionAnalyticsDTO dto = analyticsService.getSectionAnalytics(10L);

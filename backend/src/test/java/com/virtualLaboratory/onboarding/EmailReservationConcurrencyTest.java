@@ -4,10 +4,13 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.virtualLaboratory.entities.College;
 import com.virtualLaboratory.entities.EmailReservation;
 import com.virtualLaboratory.entities.User;
+import com.virtualLaboratory.entities.academicStructureEntities.Department;
 import com.virtualLaboratory.exception.ConflictException;
 import com.virtualLaboratory.repository.CollegeRegistrationRequestRepository;
 import com.virtualLaboratory.repository.CollegeRepository;
+import com.virtualLaboratory.repository.DepartmentRepository;
 import com.virtualLaboratory.repository.EmailReservationRepository;
+import com.virtualLaboratory.repository.StudentRepository;
 import com.virtualLaboratory.repository.UserRepository;
 import com.virtualLaboratory.services.EmailReservationService;
 import org.junit.jupiter.api.AfterEach;
@@ -48,6 +51,8 @@ class EmailReservationConcurrencyTest {
     @Autowired private PasswordEncoder passwordEncoder;
     @Autowired private UserRepository userRepository;
     @Autowired private CollegeRepository collegeRepository;
+    @Autowired private DepartmentRepository departmentRepository;
+    @Autowired private StudentRepository studentRepository;
     @Autowired private CollegeRegistrationRequestRepository requestRepository;
     @Autowired private EmailReservationRepository reservationRepository;
     @Autowired private EmailReservationService emailReservationService;
@@ -55,7 +60,9 @@ class EmailReservationConcurrencyTest {
     @AfterEach
     void tearDown() {
         transactionTemplate.executeWithoutResult(status -> {
+            studentRepository.deleteAll();
             requestRepository.deleteAll();
+            departmentRepository.deleteAll();
             reservationRepository.deleteAll();
             userRepository.findAll().stream()
                 .filter(u -> u.getCollege() != null)
@@ -228,6 +235,130 @@ class EmailReservationConcurrencyTest {
         EmailReservation origClaim = reservationRepository.findByEmail("orig.student@col.edu").orElseThrow();
         assertEquals(studentId, origClaim.getOwnerId());
         assertEquals(EmailReservation.OwnerType.USER, origClaim.getOwnerType());
+    }
+
+    @Test
+    void concurrentPublicUserVsCollegeRegister_andDuplicatePublicUsers_commitExactlyOneWithoutOrphans() throws Exception {
+        Long[] ids = new Long[2];
+        transactionTemplate.executeWithoutResult(status -> {
+            User ga = new User();
+            ga.setFullName("Conc GA");
+            ga.setEmail("conc.ga@test.com");
+            ga.setPassword(passwordEncoder.encode(PASSWORD));
+            ga.setRole(User.Role.GLOBAL_ADMIN);
+            ga.setAccountStatus(User.AccountStatus.ACTIVE);
+            ga = userRepository.save(ga);
+            emailReservationService.claimForUser("conc.ga@test.com", ga.getId(), EmailReservation.Status.ACTIVE_USER);
+
+            College col = new College();
+            col.setName("Concurrency College");
+            col.setCode("CONC-1");
+            col.setOfficialEmail("conc@col.edu");
+            col.setStatus(College.Status.ACTIVE);
+            col.setApprovedBy(ga);
+            col.setApprovedAt(Instant.now());
+            col = collegeRepository.save(col);
+
+            Department dept = new Department();
+            dept.setCollege(col);
+            dept.setName("Computer Science");
+            dept.setCode("CSE");
+            dept.setActive(true);
+            dept = departmentRepository.save(dept);
+
+            ids[0] = col.getId();
+            ids[1] = dept.getId();
+        });
+
+        // Race 1: POST /api/users vs POST /api/colleges/register with identical normalized email
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        CountDownLatch ready1 = new CountDownLatch(2);
+        CountDownLatch start1 = new CountDownLatch(1);
+
+        String userBody = objectMapper.writeValueAsString(Map.of(
+            "name", "Race Student",
+            "email", "Shared.Race@Test.Edu",
+            "password", PASSWORD,
+            "collegeId", ids[0],
+            "departmentId", ids[1],
+            "accountType", "STUDENT",
+            "rollNumber", "ROLL-RACE-1"
+        ));
+        String collegeBody = objectMapper.writeValueAsString(Map.of(
+            "collegeName", "Competing College",
+            "collegeCode", "COMP-1",
+            "officialEmail", "comp@col.edu",
+            "applicantName", "Competing Dean",
+            "applicantEmail", " shared.race@test.edu ",
+            "applicantPassword", PASSWORD
+        ));
+
+        Future<Integer> uf = pool.submit(() -> {
+            ready1.countDown();
+            start1.await(5, TimeUnit.SECONDS);
+            return mockMvc.perform(post("/api/users")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(userBody))
+                .andReturn().getResponse().getStatus();
+        });
+        Future<Integer> cf = pool.submit(() -> {
+            ready1.countDown();
+            start1.await(5, TimeUnit.SECONDS);
+            return mockMvc.perform(post("/api/colleges/register")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(collegeBody))
+                .andReturn().getResponse().getStatus();
+        });
+
+        assertTrue(ready1.await(5, TimeUnit.SECONDS));
+        start1.countDown();
+        List<Integer> race1 = List.of(uf.get(15, TimeUnit.SECONDS), cf.get(15, TimeUnit.SECONDS));
+        assertEquals(1, race1.stream().filter(s -> s == 201).count(), "Race1 outcomes: " + race1);
+        assertEquals(1, race1.stream().filter(s -> s == 409).count(), "Race1 outcomes: " + race1);
+        assertTrue(reservationRepository.findByEmail("shared.race@test.edu").isPresent());
+
+        // Race 2: Concurrent duplicate POST /api/users with same normalized email
+        CountDownLatch ready2 = new CountDownLatch(2);
+        CountDownLatch start2 = new CountDownLatch(1);
+        String dupA = objectMapper.writeValueAsString(Map.of(
+            "name", "Dup A",
+            "email", "Dup.Stu@Test.Edu",
+            "password", PASSWORD,
+            "collegeId", ids[0],
+            "departmentId", ids[1],
+            "accountType", "STUDENT",
+            "rollNumber", "ROLL-DUP-A"
+        ));
+        String dupB = objectMapper.writeValueAsString(Map.of(
+            "name", "Dup B",
+            "email", "dup.stu@test.edu",
+            "password", PASSWORD,
+            "collegeId", ids[0],
+            "departmentId", ids[1],
+            "accountType", "STUDENT",
+            "rollNumber", "ROLL-DUP-B"
+        ));
+
+        Future<Integer> df1 = pool.submit(() -> {
+            ready2.countDown();
+            start2.await(5, TimeUnit.SECONDS);
+            return mockMvc.perform(post("/api/users").contentType(MediaType.APPLICATION_JSON).content(dupA))
+                .andReturn().getResponse().getStatus();
+        });
+        Future<Integer> df2 = pool.submit(() -> {
+            ready2.countDown();
+            start2.await(5, TimeUnit.SECONDS);
+            return mockMvc.perform(post("/api/users").contentType(MediaType.APPLICATION_JSON).content(dupB))
+                .andReturn().getResponse().getStatus();
+        });
+        assertTrue(ready2.await(5, TimeUnit.SECONDS));
+        start2.countDown();
+        List<Integer> race2 = List.of(df1.get(15, TimeUnit.SECONDS), df2.get(15, TimeUnit.SECONDS));
+        pool.shutdown();
+
+        assertEquals(1, race2.stream().filter(s -> s == 201).count(), "Race2 outcomes: " + race2);
+        assertEquals(1, race2.stream().filter(s -> s == 409).count(), "Race2 outcomes: " + race2);
+        assertTrue(reservationRepository.findByEmail("dup.stu@test.edu").isPresent());
     }
 
     private String obtainToken(String email) throws Exception {

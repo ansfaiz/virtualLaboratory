@@ -7,6 +7,7 @@ import com.virtualLaboratory.dto.assignment.AssignmentWithStatusDTO;
 import com.virtualLaboratory.entities.College;
 import com.virtualLaboratory.entities.User;
 import com.virtualLaboratory.entities.academicStructureEntities.Batch;
+import com.virtualLaboratory.entities.academicStructureEntities.Department;
 import com.virtualLaboratory.entities.academicStructureEntities.Section;
 import com.virtualLaboratory.entities.academics.Student;
 import com.virtualLaboratory.entities.academics.Teacher;
@@ -17,6 +18,7 @@ import com.virtualLaboratory.repository.AssignmentRepository;
 import com.virtualLaboratory.repository.AssignmentSectionRepository;
 import com.virtualLaboratory.repository.BatchRepository;
 import com.virtualLaboratory.repository.CollegeRepository;
+import com.virtualLaboratory.repository.DepartmentRepository;
 import com.virtualLaboratory.repository.ProgrammingLanguageRepository;
 import com.virtualLaboratory.repository.SectionRepository;
 import com.virtualLaboratory.repository.StudentRepository;
@@ -66,6 +68,7 @@ class AssignmentReadLazyLoadingIntegrationTest {
     @Autowired private AssignmentService assignmentService;
     @Autowired private UserRepository userRepository;
     @Autowired private CollegeRepository collegeRepository;
+    @Autowired private DepartmentRepository departmentRepository;
     @Autowired private TeacherRepository teacherRepository;
     @Autowired private StudentRepository studentRepository;
     @Autowired private BatchRepository batchRepository;
@@ -111,6 +114,13 @@ class AssignmentReadLazyLoadingIntegrationTest {
             college.setApprovedAt(Instant.now());
             college = collegeRepository.save(college);
 
+            Department department = new Department();
+            department.setCollege(college);
+            department.setName("Lazy CS");
+            department.setCode("LAZY-CS");
+            department.setActive(true);
+            department = departmentRepository.save(department);
+
             teacherUser = new User();
             teacherUser.setCollege(college);
             teacherUser.setEmail("lazy.teacher@test.com");
@@ -123,6 +133,8 @@ class AssignmentReadLazyLoadingIntegrationTest {
             teacher = new Teacher();
             teacher.setUser(teacherUser);
             teacher.setCollege(college);
+            teacher.setDepartment(department);
+            teacher.setEmployeeId("EMP-LAZY-1");
             teacher = teacherRepository.save(teacher);
 
             batch = new Batch();
@@ -158,6 +170,8 @@ class AssignmentReadLazyLoadingIntegrationTest {
             student = new Student();
             student.setUser(studentUser);
             student.setCollege(college);
+            student.setDepartment(department);
+            student.setRollNumber("ROLL-LAZY-1");
             student.setBatch(batch);
             student.setSection(section1);
             student = studentRepository.save(student);
@@ -219,6 +233,7 @@ class AssignmentReadLazyLoadingIntegrationTest {
             sectionRepository.deleteAll();
             batchRepository.deleteAll();
             teacherRepository.deleteAll();
+            departmentRepository.deleteAll();
             languageRepository.deleteAll();
             userRepository.findAll().stream()
                 .filter(u -> u.getCollege() != null)

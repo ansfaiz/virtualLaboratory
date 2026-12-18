@@ -17,6 +17,8 @@ import com.virtualLaboratory.repository.AssignmentRepository;
 import com.virtualLaboratory.repository.BatchRepository;
 import com.virtualLaboratory.repository.CollegeRegistrationRequestRepository;
 import com.virtualLaboratory.repository.CollegeRepository;
+import com.virtualLaboratory.repository.CoordinatorAppointmentRepository;
+import com.virtualLaboratory.repository.DepartmentRepository;
 import com.virtualLaboratory.repository.ProgrammingLanguageRepository;
 import com.virtualLaboratory.repository.SectionRepository;
 import com.virtualLaboratory.repository.StudentRepository;
@@ -49,6 +51,8 @@ public class AnalyticsService {
     private final AssignmentRepository assignmentRepository;
     private final CollegeRepository collegeRepository;
     private final CollegeRegistrationRequestRepository collegeRegistrationRequestRepository;
+    private final DepartmentRepository departmentRepository;
+    private final CoordinatorAppointmentRepository coordinatorAppointmentRepository;
     private final CurrentUserService currentUserService;
 
     public AnalyticsService(UserRepository userRepository,
@@ -61,6 +65,8 @@ public class AnalyticsService {
                             AssignmentRepository assignmentRepository,
                             CollegeRepository collegeRepository,
                             CollegeRegistrationRequestRepository collegeRegistrationRequestRepository,
+                            DepartmentRepository departmentRepository,
+                            CoordinatorAppointmentRepository coordinatorAppointmentRepository,
                             CurrentUserService currentUserService) {
         this.userRepository = userRepository;
         this.teacherRepository = teacherRepository;
@@ -72,6 +78,8 @@ public class AnalyticsService {
         this.assignmentRepository = assignmentRepository;
         this.collegeRepository = collegeRepository;
         this.collegeRegistrationRequestRepository = collegeRegistrationRequestRepository;
+        this.departmentRepository = departmentRepository;
+        this.coordinatorAppointmentRepository = coordinatorAppointmentRepository;
         this.currentUserService = currentUserService;
     }
 
@@ -94,6 +102,11 @@ public class AnalyticsService {
     public DeanAnalyticsDTO getDeanAnalytics() {
         College college = currentUserService.requireCurrentCollege();
         Long collegeId = college.getId();
+        long pendingRegistrations = userRepository.countByCollegeIdAndRoleInAndAccountStatus(
+            collegeId,
+            List.of(User.Role.TEACHER, User.Role.STUDENT),
+            User.AccountStatus.PENDING_APPROVAL
+        );
         return new DeanAnalyticsDTO(
             collegeId,
             college.getName(),
@@ -102,7 +115,10 @@ public class AnalyticsService {
             studentRepository.countByCollegeId(collegeId),
             batchRepository.countByCollegeId(collegeId),
             sectionRepository.countByCollegeId(collegeId),
-            submissionRepository.countByCollegeId(collegeId)
+            submissionRepository.countByCollegeId(collegeId),
+            pendingRegistrations,
+            departmentRepository.countByCollegeId(collegeId),
+            coordinatorAppointmentRepository.countByCollegeIdAndActiveTrue(collegeId)
         );
     }
 

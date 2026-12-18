@@ -24,9 +24,10 @@ const realAuthService = {
 }
 
 const realCollegeService = {
-  register:             (data)         => apiClient.post('/colleges/register', data),
-  getApproved:          (params)       => apiClient.get('/colleges/approved', { params }),
-  listRequests:         (params)       => apiClient.get('/admin/college-requests', { params }),
+  register:             (data)              => apiClient.post('/colleges/register', data),
+  getApproved:          (params)            => apiClient.get('/colleges/approved', { params }),
+  getPublicDepartments: (collegeId, params) => apiClient.get(`/colleges/${collegeId}/departments`, { params }),
+  listRequests:         (params)            => apiClient.get('/admin/college-requests', { params }),
   getRequest:           (id)           => apiClient.get(`/admin/college-requests/${id}`),
   approveRequest:       (id)           => apiClient.put(`/admin/college-requests/${id}/approve`),
   rejectRequest:        (id, data)     => apiClient.put(`/admin/college-requests/${id}/reject`, data),
@@ -43,6 +44,7 @@ const realCollegeService = {
 }
 
 const realUserService = {
+  register:         (data)     => apiClient.post('/users', data),
   getAll:           (params)   => apiClient.get('/users', { params }),
   getById:          (id)       => apiClient.get(`/users/${id}`),
   update:           (id, data) => apiClient.put(`/users/${id}`, data),
@@ -110,12 +112,44 @@ const realAnalyticsService = {
   sectionPerformance: (sectionId) => apiClient.get(`/analytics/sections/${sectionId}`),
 }
 
-export const authService       = DEMO_MODE ? mockAuthService       : realAuthService
-export const collegeService    = realCollegeService
-export const userService       = DEMO_MODE ? mockUserService       : realUserService
-export const batchService      = DEMO_MODE ? mockBatchService      : realBatchService
-export const sectionService    = DEMO_MODE ? mockSectionService    : realSectionService
-export const languageService   = DEMO_MODE ? mockLanguageService   : realLanguageService
-export const assignmentService = DEMO_MODE ? mockAssignmentService : realAssignmentService
-export const submissionService = DEMO_MODE ? mockSubmissionService : realSubmissionService
-export const analyticsService  = DEMO_MODE ? mockAnalyticsService  : realAnalyticsService
+const realDeanRegistrationService = {
+  list:    (params)       => apiClient.get('/dean/registrations', { params }),
+  approve: (userId, data) => apiClient.put(`/dean/registrations/${userId}/approve`, data || {}),
+  reject:  (userId, data) => apiClient.put(`/dean/registrations/${userId}/reject`, data),
+  purge:   (userId)       => apiClient.delete(`/dean/registrations/${userId}`),
+}
+
+const realDepartmentService = {
+  list:         ()           => apiClient.get('/dean/departments'),
+  create:       (data)       => apiClient.post('/dean/departments', data),
+  update:       (id, data)   => apiClient.put(`/dean/departments/${id}`, data),
+  updateStatus: (id, active) => apiClient.put(`/dean/departments/${id}/status`, { active }),
+  delete:       (id)         => apiClient.delete(`/dean/departments/${id}`),
+}
+
+const realCoordinatorService = {
+  list:     ()              => apiClient.get('/dean/coordinators'),
+  appoint:  (data)          => apiClient.post('/dean/coordinators/appoint', data),
+  revoke:   (id, data)      => apiClient.put(`/dean/coordinators/${id}/revoke`, data || {}),
+  reassign: (batchId, data) => apiClient.put(`/dean/coordinators/batches/${batchId}/reassign`, data),
+}
+
+const realNotificationService = {
+  list:        (params) => apiClient.get('/notifications', { params }),
+  markRead:    (id)     => apiClient.put(`/notifications/${id}/read`),
+  markAllRead: ()       => apiClient.put('/notifications/read-all'),
+}
+
+export const authService             = DEMO_MODE ? mockAuthService       : realAuthService
+export const collegeService          = realCollegeService
+export const userService             = DEMO_MODE ? mockUserService       : realUserService
+export const batchService            = DEMO_MODE ? mockBatchService      : realBatchService
+export const sectionService          = DEMO_MODE ? mockSectionService    : realSectionService
+export const languageService         = DEMO_MODE ? mockLanguageService   : realLanguageService
+export const assignmentService       = DEMO_MODE ? mockAssignmentService : realAssignmentService
+export const submissionService       = DEMO_MODE ? mockSubmissionService : realSubmissionService
+export const analyticsService        = DEMO_MODE ? mockAnalyticsService  : realAnalyticsService
+export const deanRegistrationService = realDeanRegistrationService
+export const departmentService       = realDepartmentService
+export const coordinatorService      = realCoordinatorService
+export const notificationService     = realNotificationService

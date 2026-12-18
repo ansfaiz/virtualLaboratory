@@ -5,10 +5,12 @@ import com.virtualLaboratory.entities.College;
 import com.virtualLaboratory.entities.DeanAppointment;
 import com.virtualLaboratory.entities.EmailReservation;
 import com.virtualLaboratory.entities.User;
+import com.virtualLaboratory.entities.academicStructureEntities.Department;
 import com.virtualLaboratory.entities.academics.Student;
 import com.virtualLaboratory.entities.academics.Teacher;
 import com.virtualLaboratory.repository.CollegeRepository;
 import com.virtualLaboratory.repository.DeanAppointmentRepository;
+import com.virtualLaboratory.repository.DepartmentRepository;
 import com.virtualLaboratory.repository.StudentRepository;
 import com.virtualLaboratory.repository.TeacherRepository;
 import com.virtualLaboratory.repository.UserRepository;
@@ -47,6 +49,7 @@ class SecurityAuthorizationTest {
     @Autowired UserRepository userRepository;
     @Autowired CollegeRepository collegeRepository;
     @Autowired DeanAppointmentRepository deanAppointmentRepository;
+    @Autowired DepartmentRepository departmentRepository;
     @Autowired StudentRepository studentRepository;
     @Autowired TeacherRepository teacherRepository;
     @Autowired EmailReservationService emailReservationService;
@@ -61,6 +64,7 @@ class SecurityAuthorizationTest {
     private Long studentUserId;
     private Long teacherUserId;
     private College college;
+    private Department department;
 
     @BeforeEach
     void setUp() throws Exception {
@@ -74,6 +78,13 @@ class SecurityAuthorizationTest {
         college.setApprovedBy(globalAdmin);
         college.setApprovedAt(Instant.now());
         college = collegeRepository.save(college);
+
+        department = new Department();
+        department.setCollege(college);
+        department.setName("Computer Science");
+        department.setCode("CSE");
+        department.setActive(true);
+        department = departmentRepository.save(department);
 
         User deanUser = createUser("dean@test.com", "Dean User", User.Role.DEAN, college, User.AccountStatus.ACTIVE);
         DeanAppointment da = new DeanAppointment();
@@ -90,6 +101,8 @@ class SecurityAuthorizationTest {
         Teacher teacher = new Teacher();
         teacher.setUser(teacherUser);
         teacher.setCollege(college);
+        teacher.setDepartment(department);
+        teacher.setEmployeeId("EMP-AUTH-1");
         teacherRepository.save(teacher);
 
         User studentUser = createUser("student@test.com", "Student User", User.Role.STUDENT, college, User.AccountStatus.ACTIVE);
@@ -97,6 +110,8 @@ class SecurityAuthorizationTest {
         Student student = new Student();
         student.setUser(studentUser);
         student.setCollege(college);
+        student.setDepartment(department);
+        student.setRollNumber("ROLL-AUTH-1");
         studentRepository.save(student);
 
         globalAdminToken = obtainToken("ga@test.com", PASSWORD);
@@ -178,22 +193,36 @@ class SecurityAuthorizationTest {
     }
 
     @Test
-    void publicPostUsers_isBlockedInStage2() throws Exception {
-        String body = objectMapper.writeValueAsString(Map.of(
-            "name", "New User",
+    void publicPostUsers_registersPendingStudentWithoutJwt_andRejectsPrivilegedRole() throws Exception {
+        String validBody = objectMapper.writeValueAsString(Map.of(
+            "name", "New Student",
             "email", "newuser@test.com",
-            "password", "Secure1234"
+            "password", "Secure1234",
+            "collegeId", college.getId(),
+            "departmentId", department.getId(),
+            "accountType", "STUDENT",
+            "rollNumber", "2026AUTH099"
         ));
         mockMvc.perform(post("/api/users")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(body))
-            .andExpect(status().isUnauthorized());
+                .content(validBody))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.accountStatus").value("PENDING_APPROVAL"))
+            .andExpect(jsonPath("$.token").doesNotExist());
 
+        String deanAttempt = objectMapper.writeValueAsString(Map.of(
+            "name", "Escalated Dean",
+            "email", "evil@test.com",
+            "password", "Secure1234",
+            "collegeId", college.getId(),
+            "departmentId", department.getId(),
+            "accountType", "DEAN",
+            "employeeId", "EMP-EVIL"
+        ));
         mockMvc.perform(post("/api/users")
-                .header("Authorization", bearer(deanToken))
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(body))
-            .andExpect(status().isForbidden());
+                .content(deanAttempt))
+            .andExpect(status().isBadRequest());
     }
 
     @Test

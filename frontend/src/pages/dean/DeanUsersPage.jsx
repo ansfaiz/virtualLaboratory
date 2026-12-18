@@ -1,7 +1,7 @@
 import { useState, useMemo } from 'react'
 import { Pencil, Trash2, Users, Power, KeyRound } from 'lucide-react'
 import Button from '../../components/ui/Button'
-import { Avatar, Badge, Card } from '../../components/ui/index.jsx'
+import { Avatar, Card } from '../../components/ui/index.jsx'
 import DataTable from '../../components/ui/DataTable'
 import Modal from '../../components/ui/Modal'
 import ErrorState from '../../components/ui/ErrorState'
@@ -155,13 +155,44 @@ export default function DeanUsersPage() {
       ),
     },
     {
-      key: 'batchId',
-      label: 'Batch',
-      render: (val) => (
-        <span className="text-sm text-[#817568]">
-          {val != null ? (batchNameById.get(val) ?? `Batch #${val}`) : '—'}
-        </span>
+      key: 'departmentName',
+      label: 'Department & ID',
+      render: (_, row) => (
+        <div className="text-xs">
+          <p className="font-medium text-[#40352B]">{row.departmentName || '—'}</p>
+          {(row.rollNumber || row.employeeId) && (
+            <p className="text-[#817568] font-mono">
+              {row.rollNumber ? `Roll: ${row.rollNumber}` : `Emp: ${row.employeeId}`}
+            </p>
+          )}
+        </div>
       ),
+    },
+    {
+      key: 'batchId',
+      label: 'Batch / Coordinator Scope',
+      render: (val, row) => {
+        const coordBatches = Array.isArray(row.coordinatorBatchIds) ? row.coordinatorBatchIds : []
+        if (coordBatches.length > 0) {
+          return (
+            <div className="flex flex-wrap gap-1">
+              {coordBatches.map(bId => (
+                <span
+                  key={bId}
+                  className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium ${roleColor.COORDINATOR}`}
+                >
+                  Coord: {batchNameById.get(bId) ?? `#${bId}`}
+                </span>
+              ))}
+            </div>
+          )
+        }
+        return (
+          <span className="text-sm text-[#817568]">
+            {val != null ? (batchNameById.get(val) ?? `Batch #${val}`) : '—'}
+          </span>
+        )
+      },
     },
     {
       key: 'accountStatus',
@@ -233,9 +264,6 @@ export default function DeanUsersPage() {
         <p className="text-sm text-[#817568]">
           {usersPage?.totalElements ?? 0} users in your college directory
         </p>
-        <Badge variant="amber">
-          User onboarding &amp; batch allocation open in Stage 3
-        </Badge>
       </div>
 
       {error ? (

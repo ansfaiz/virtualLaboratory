@@ -83,13 +83,19 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             return true;
         }
         if ("GET".equals(method)) {
-            return "/api/colleges/approved".equals(path) || "/api/colleges/approved/".equals(path);
+            return "/api/colleges/approved".equals(path)
+                || "/api/colleges/approved/".equals(path)
+                || path.matches("^/api/colleges/[^/]+/departments/?$");
         }
         if (!"POST".equals(method)) {
             return false;
         }
         return "/api/auth/login".equals(path)
             || "/api/auth/login/".equals(path)
+            || "/api/auth/register".equals(path)
+            || "/api/auth/register/".equals(path)
+            || "/api/users".equals(path)
+            || "/api/users/".equals(path)
             || "/api/colleges/register".equals(path)
             || "/api/colleges/register/".equals(path);
     }

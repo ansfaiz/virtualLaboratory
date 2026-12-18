@@ -31,12 +31,11 @@ const navConfig = {
       { to: '/dean', label: 'Dashboard', icon: LayoutDashboard },
     ]},
     { section: 'College Management', items: [
-      { to: '/dean/users', label: 'User Directory', icon: Users },
+      { to: '/dean/registrations', label: 'Registrations', icon: UserCheck },
+      { to: '/dean/departments', label: 'Departments', icon: Building2 },
+      { to: '/dean/coordinators', label: 'Coordinators', icon: ShieldCheck },
       { to: '/dean/batches', label: 'Batches', icon: Layers },
-    ]},
-    { section: 'Stage 3 Upcoming', items: [
-      { label: 'Registrations', icon: UserCheck, upcoming: true },
-      { label: 'Coordinators', icon: ShieldCheck, upcoming: true },
+      { to: '/dean/users', label: 'User Directory', icon: Users },
     ]},
   ],
   TEACHER: [

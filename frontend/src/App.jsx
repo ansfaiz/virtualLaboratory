@@ -10,6 +10,7 @@ import NotFoundPage from './pages/NotFoundPage'
 // Public & Auth
 import LoginPage           from './pages/auth/LoginPage'
 import SignupPage          from './pages/auth/SignupPage'
+import PendingApprovalPage from './pages/auth/PendingApprovalPage'
 import CollegeRegisterPage from './pages/auth/CollegeRegisterPage'
 
 // Global Admin
@@ -18,9 +19,12 @@ import CollegesReviewPage   from './pages/globalAdmin/CollegesReviewPage'
 import LanguagesPage        from './pages/admin/LanguagesPage'
 
 // Dean
-import DeanDashboard  from './pages/dean/DeanDashboard'
-import DeanUsersPage  from './pages/dean/DeanUsersPage'
-import { BatchesPage } from './pages/admin/BatchSectionPages'
+import DeanDashboard         from './pages/dean/DeanDashboard'
+import DeanUsersPage         from './pages/dean/DeanUsersPage'
+import DeanRegistrationsPage from './pages/dean/DeanRegistrationsPage'
+import DepartmentsPage       from './pages/dean/DepartmentsPage'
+import CoordinatorsPage      from './pages/dean/CoordinatorsPage'
+import { BatchesPage }       from './pages/admin/BatchSectionPages'
 
 // Coordinator Shell (Stage 2 inaccessible to normal users)
 import CoordinatorDashboard from './pages/coordinator/CoordinatorDashboard'
@@ -48,7 +52,9 @@ export default function App() {
             <Routes>
               {/* Public */}
               <Route path="/login"            element={<LoginPage />} />
-              <Route path="/signup"           element={<SignupPage />} />
+              <Route path="/register"         element={<SignupPage />} />
+              <Route path="/signup"           element={<Navigate to="/register" replace />} />
+              <Route path="/pending-approval" element={<PendingApprovalPage />} />
               <Route path="/register/college" element={<CollegeRegisterPage />} />
               <Route path="/"                 element={<Navigate to="/login" replace />} />
 
@@ -81,8 +87,11 @@ export default function App() {
                 </ProtectedRoute>
               }>
                 <Route index element={<DeanDashboard />} />
-                <Route path="users"   element={<DeanUsersPage />} />
-                <Route path="batches" element={<BatchesPage />} />
+                <Route path="registrations" element={<DeanRegistrationsPage />} />
+                <Route path="departments"   element={<DepartmentsPage />} />
+                <Route path="coordinators"  element={<CoordinatorsPage />} />
+                <Route path="users"         element={<DeanUsersPage />} />
+                <Route path="batches"       element={<BatchesPage />} />
               </Route>
 
               {/* ─── Coordinator Shell (Inaccessible in Stage 2) ────────────── */}

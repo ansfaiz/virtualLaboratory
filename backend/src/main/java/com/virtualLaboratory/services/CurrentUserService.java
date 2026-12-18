@@ -6,6 +6,7 @@ import com.virtualLaboratory.entities.academics.Student;
 import com.virtualLaboratory.entities.academics.Teacher;
 import com.virtualLaboratory.exception.ResourceNotFoundException;
 import com.virtualLaboratory.exception.UnauthorizedException;
+import com.virtualLaboratory.repository.CoordinatorAppointmentRepository;
 import com.virtualLaboratory.repository.DeanAppointmentRepository;
 import com.virtualLaboratory.repository.StudentRepository;
 import com.virtualLaboratory.repository.TeacherRepository;
@@ -17,21 +18,27 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.LinkedHashSet;
+import java.util.Set;
+
 @Service
 public class CurrentUserService {
     private final UserRepository userRepository;
     private final TeacherRepository teacherRepository;
     private final StudentRepository studentRepository;
     private final DeanAppointmentRepository deanAppointmentRepository;
+    private final CoordinatorAppointmentRepository coordinatorAppointmentRepository;
 
     public CurrentUserService(UserRepository userRepository,
                               TeacherRepository teacherRepository,
                               StudentRepository studentRepository,
-                              DeanAppointmentRepository deanAppointmentRepository) {
+                              DeanAppointmentRepository deanAppointmentRepository,
+                              CoordinatorAppointmentRepository coordinatorAppointmentRepository) {
         this.userRepository = userRepository;
         this.teacherRepository = teacherRepository;
         this.studentRepository = studentRepository;
         this.deanAppointmentRepository = deanAppointmentRepository;
+        this.coordinatorAppointmentRepository = coordinatorAppointmentRepository;
     }
 
     @Transactional(readOnly = true)
@@ -91,5 +98,27 @@ public class CurrentUserService {
         Long collegeId = requireCurrentCollegeId();
         return studentRepository.findByIdAndCollegeId(user.getId(), collegeId)
             .orElseThrow(() -> new ResourceNotFoundException("Student not found"));
+    }
+
+    @Transactional(readOnly = true)
+    public Set<Long> getCurrentCoordinatorBatchIds() {
+        User user = getCurrentUser();
+        if (user.getRole() != User.Role.TEACHER || user.getAccountStatus() != User.AccountStatus.ACTIVE) {
+            return Set.of();
+        }
+        College college = requireCurrentCollege();
+        return new LinkedHashSet<>(
+            coordinatorAppointmentRepository.findActiveBatchIdsByTeacherIdAndCollegeId(user.getId(), college.getId())
+        );
+    }
+
+    @Transactional(readOnly = true)
+    public void requireCoordinatorBatchScope(Long batchId) {
+        if (batchId == null || !getCurrentCoordinatorBatchIds().contains(batchId)) {
+            throw new ResponseStatusException(
+                HttpStatus.FORBIDDEN,
+                "Coordinator authority is restricted to explicitly assigned batches"
+            );
+        }
     }
 }
